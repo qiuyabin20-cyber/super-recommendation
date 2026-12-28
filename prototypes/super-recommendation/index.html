@@ -608,6 +608,8 @@ try{
       '<h4>定位</h4><p>已有供给与理解因子的<b>关联使用</b>，确定候选服务及相关信息；<b>不是第四个决策模型</b>，不另设独立人工策略层。</p>'+
       '<h4>输入 / 输出</h4><ul><li>输入：场景 / 意图 / 画像 + 六池因子（含行程上下文事实）</li><li>输出：候选服务包 + 各服务关联的理由 / 优惠 / 商品触发 / 内容候选 / 行程事实</li></ul>'+
       '<h4>加工逻辑</h4><ul><li>trip_id + user_id 实时关联，逻辑视图非跑批死表</li><li>业务主键 join 服务说明书：服务 + 功能 + 推荐理由一次确定</li><li>商品级触发未成立 → 标记不加入商品</li></ul>'+
+      '<h4>三大核心关联主键（产品级关联口径）</h4><ul><li><b>user_id（用户ID）</b>：关联用户画像、意图所需行为、会员属性/权益等用户信息</li><li><b>trip_id（行程ID）</b>：关联行程事实、实时事件、场景/意图所需行程信息；行程上下文仍是六大供给池之一</li><li><b>service_id（服务ID）</b>：关联服务及其适用规则、业务推荐理由、相关优惠等服务信息</li><li><b>串联与基数</b>：三个主键把理解层与供给信息串联；不同实体按实际归属及关联关系连接，可一对多或多对多——一个用户多个行程、一个行程多个候选服务、同一业务理由可关联多个服务；商品明确触发才加入，不要求 SKU 为默认主键</li><li><b>边界</b>：业务/场景/物料等必要局部标识（如 car-s2）仅用于区分记录，不改变全局主键体系；不得仅凭数组下标关联信息；不新增架构层级、决策模型或生产接口</li></ul>'+
+      '<h4>串联示例</h4><pre>{"user_id":"88888","trips":["10001","10002"],"trip_10001_candidates":["5678","1234"],"reason_car-s2_services":["5678"]}</pre>'+
       '<div class="tip">供给池的规则、优先级与模型二排序同时保留；关联匹配只负责把「对的供给」挂到「对的行程与人」上。</div>'},
     'n-filter':{t:'模型一 · 过滤（人工策略 + 研发引擎）',h:
       '<h4>谁建设 / 谁配置</h4><ul><li><b>研发</b>：确定性代码引擎，保证可预期</li><li><b>产品/运营</b>：配置因子关联条件、规则命中逻辑、硬约束与排除规则</li></ul>'+
@@ -654,7 +656,7 @@ try{
   var overview={t:'系统总览 · 给三位负责人（V2.3 基线）',h:
     '<h4>一句话</h4><p>理解层三模块（场景/意图/画像）+ 六大供给池（行程上下文/服务/业务/优惠/商品/内容）→ 关联匹配确定候选 → 模型一过滤 → 模型二排序（A 服务排序 → B 信息组合排序）→ 模型三文案组装 → 输出与反馈；人工策略为主，离线大模型仅辅助且须人工确认；默认推荐服务，明确商品级场景才加入商品。</p>'+
     '<h4>分工总表</h4><table><tr><th>角色</th><th>负责</th><th>不负责</th></tr><tr><td>产品（各池）</td><td>物料收集、启停、适用条件与池内优先（服务池四档 15 列）、推荐理由、文案槽位与禁说清单</td><td>资格事实计算、画像存储、价格库存事实</td></tr><tr><td>研发</td><td>一次性建设：事实/资格接口、关联匹配、因子工厂、模型一引擎、标签总线、决策回溯</td><td>日常规则变更（改配置即生效，不排期）</td></tr><tr><td>运营</td><td>优惠权益核对、内容/关怀口径、坑位效果与 badcase 复盘</td><td>—</td></tr><tr><td>算法</td><td>画像建模、离线大模型分析与调优建议</td><td>在线决策/在线写文案、业务规则拍板</td></tr></table>'+
-    '<h4>关键机制</h4><ul><li><b>事实与策略分离</b>：能用（接口事实，实时）≠ 要推（配置规则）；必推不能绕过资格与体验硬约束</li><li><b>配置驱动</b>：说明书/配置表是引擎读取的配置源，改规则不占研发排期</li><li><b>三模型可解释</b>：过滤/排序/文案各段独立归因，决策可回溯到因子与规则版本</li><li><b>池内优先与模型二共存</b>：局部优先 + 全局排序，不重复计分；不强制固定计分公式</li><li><b>服务默认、商品触发</b>：无明确商品级触发不要求 SKU；内容按需不强制</li><li><b>离线不在线</b>：大模型建议经人工审核确认后才配置生效</li><li><b>人文关怀独立</b>：非阻塞、不夹带商业、独立频次</li></ul>'+
+    '<h4>关键机制</h4><ul><li><b>事实与策略分离</b>：能用（接口事实，实时）≠ 要推（配置规则）；必推不能绕过资格与体验硬约束</li><li><b>配置驱动</b>：说明书/配置表是引擎读取的配置源，改规则不占研发排期</li><li><b>三模型可解释</b>：过滤/排序/文案各段独立归因，决策可回溯到因子与规则版本</li><li><b>池内优先与模型二共存</b>：局部优先 + 全局排序，不重复计分；不强制固定计分公式</li><li><b>服务默认、商品触发</b>：无明确商品级触发不要求 SKU；内容按需不强制</li><li><b>离线不在线</b>：大模型建议经人工审核确认后才配置生效</li><li><b>人文关怀独立</b>：非阻塞、不夹带商业、独立频次</li><li><b>三大核心关联主键</b>：user_id 串联用户画像/意图行为/会员权益，trip_id 串联行程事实与实时事件，service_id 串联服务规则/推荐理由/相关优惠；按实际归属一对多或多对多连接，局部标识仅区分记录、不凭数组下标关联</li></ul>'+
     '<h4>落地节奏</h4><ul><li>一期：服务池打样（15 列 × 3 行示例对齐语法与语义）→ 全量服务接入</li><li>二期：其余五池接入（业务池场景配置 + 推荐理由 + 服务 join；优惠研发取数；商品触发判定；内容按需；行程事实字典）</li><li>三期：模型二双环节与模型三槽位全量配置，反馈与离线辅助闭环跑通</li></ul>'+
     '<div class="tip">点击任意供给池：画布展开该池加工链路，右侧弹出「维护配置系统（可演示新增）/ 研发资格关联 / 因子加工」三页签。右上角「▶ 演示」可看 V2.3 早班机亲子贯穿案例走完全链路。</div>'};
 
@@ -765,23 +767,26 @@ try{
   /* ===== 业务池场景配置（照录「业务信息池-场景配置表」）+ 独立推荐理由 ===== */
   var BIZ=[
     {id:'member',name:'会员权益',links:[],items:[
-      {name:'续费',cond:'interv<30',weight:'高',reason:'续费窗口临近，权益延续价值高'},
-      {name:'行程容量不足',cond:'trip_num>30',weight:'高',reason:'当前行程容量不足，扩容权益可解燃眉之急'},
-      {name:'返礼金',cond:'profit>0',weight:'中',reason:'下单可返礼金，利益点真实可兑现'},
-      {name:'非会员',cond:'ismember<>1',weight:'低',reason:'非会员开通即享首单权益'}
+      {sid:'member-s1',name:'续费',cond:'interv<30',weight:'高',reason:'续费窗口临近，权益延续价值高'},
+      {sid:'member-s2',name:'行程容量不足',cond:'trip_num>30',weight:'高',reason:'当前行程容量不足，扩容权益可解燃眉之急'},
+      {sid:'member-s3',name:'返礼金',cond:'profit>0',weight:'中',reason:'下单可返礼金，利益点真实可兑现'},
+      {sid:'member-s4',name:'非会员',cond:'ismember<>1',weight:'低',reason:'非会员开通即享首单权益'}
     ]},
     {id:'car',name:'接送机',links:['5678'],items:[
-      {name:'接送机老用户',cond:'',weight:'高',reason:'老用户熟悉接送机流程，履约确定性高'},
-      {name:'早班机',cond:'',weight:'中',reason:'早班机时段打车不便'},
-      {name:'可定接机',cond:'',weight:'低',reason:'当前行程可订接机，落地即走'}
+      {sid:'car-s1',name:'接送机老用户',cond:'',weight:'高',reason:'老用户熟悉接送机流程，履约确定性高'},
+      {sid:'car-s2',name:'早班机',cond:'',weight:'中',reason:'早班机时段打车不便'},
+      {sid:'car-s3',name:'可定接机',cond:'',weight:'低',reason:'当前行程可订接机，落地即走'}
     ]},
     {id:'ins',name:'保险',links:['1234'],items:[
-      {name:'恶劣天气',cond:'',weight:'高',reason:'目的地天气恶劣，航延风险高'},
-      {name:'历史延误率高',cond:'',weight:'中',reason:'该航线历史延误率高，保障需求强'},
-      {name:'可定保险',cond:'',weight:'低',reason:'当前行程可投保，保障缺口可补'}
+      {sid:'ins-s1',name:'恶劣天气',cond:'',weight:'高',reason:'目的地天气恶劣，航延风险高'},
+      {sid:'ins-s2',name:'历史延误率高',cond:'',weight:'中',reason:'该航线历史延误率高，保障需求强'},
+      {sid:'ins-s3',name:'可定保险',cond:'',weight:'低',reason:'当前行程可投保，保障缺口可补'}
     ]}
   ];
-  var bizCur=null,bizNew=false,bizNewErr='',bizPending={};
+  var bizCur=null,bizNew=false,bizNewErr='',bizPending={},bizSidSeq=0;
+  function ensureSid(b,it){if(!it.sid)it.sid=b.id+'-x'+(++bizSidSeq);return it.sid;}
+  function bizItemBySid(b,sid){var it=null;b.items.forEach(function(x){if(x.sid===sid)it=x;});return it;}
+  function bizIdxBySid(b,sid){var i=-1;b.items.forEach(function(x,k){if(x.sid===sid)i=k;});return i;}
   function svcName(id){var n='';POOLS.svc.rows.forEach(function(r){if(r.id===id)n=r.n;});return n||'（服务说明书未登记）';}
   function bizLinksCell(b){
     if(!b.links||!b.links.length)return '<span class="bz-empty">未关联</span>';
@@ -803,13 +808,14 @@ try{
     var b=null;BIZ.forEach(function(x){if(x.id===bizCur)b=x;});
     if(!b){bizCur=null;return bizHomeHTML();}
     var rows=b.items.map(function(it,idx){
-      var w=(bizPending[idx]!==undefined)?bizPending[idx]:it.weight;
+      var sid=ensureSid(b,it);
+      var w=(bizPending[sid]!==undefined)?bizPending[sid]:it.weight;
       var opts=['高','中','低'].map(function(x){return '<option '+(x===w?'selected':'')+'>'+x+'</option>';}).join('');
-      return '<tr><td><input type="text" data-f="name" data-idx="'+idx+'" value="'+esc(it.name)+'"></td>'+
-        '<td><input class="cond" type="text" data-f="cond" data-idx="'+idx+'" placeholder="待配置" value="'+esc(it.cond)+'"></td>'+
+      return '<tr><td><input type="text" data-f="name" data-sid="'+esc(sid)+'" value="'+esc(it.name)+'"></td>'+
+        '<td><input class="cond" type="text" data-f="cond" data-sid="'+esc(sid)+'" placeholder="待配置" value="'+esc(it.cond)+'"></td>'+
         '<td class="bz-order">'+(idx+1)+'</td>'+
-        '<td><select data-f="weight" data-idx="'+idx+'">'+opts+'</select></td>'+
-        '<td class="bz-ops"><button data-act="up" data-idx="'+idx+'" '+(idx===0?'disabled':'')+' title="上移">↑</button><button data-act="down" data-idx="'+idx+'" '+(idx===b.items.length-1?'disabled':'')+' title="下移">↓</button></td></tr>';
+        '<td><select data-f="weight" data-sid="'+esc(sid)+'">'+opts+'</select></td>'+
+        '<td class="bz-ops"><button data-act="up" data-sid="'+esc(sid)+'" '+(idx===0?'disabled':'')+' title="上移">↑</button><button data-act="down" data-sid="'+esc(sid)+'" '+(idx===b.items.length-1?'disabled':'')+' title="下移">↓</button></td></tr>';
     }).join('');
     var np=Object.keys(bizPending).length;
     var wbar='<div class="bz-bar">'+(np?'<button class="btn sm" data-act="wconfirm">权重改变确认（'+np+' 项）</button><span class="note">确认后同步首页高/中/低列</span>':'<span class="note">权重调整需点「权重改变确认」后生效</span>')+'</div>';
@@ -817,12 +823,12 @@ try{
     var opts=POOLS.svc.rows.map(function(r){return '<option value="'+esc(r.id)+'">'+esc(r.id)+' '+esc(r.n)+'</option>';}).join('');
     var assoc='<div class="bz-assoc"><h5>服务关联 · 该业务能用到哪些服务上</h5><div>'+chips+'</div><div class="bz-bar"><select id="bizSvcSel">'+opts+'</select><button class="btn sm" data-act="bind">服务绑定确认</button><span class="note">选项来自服务说明书（服务id）；绑定后首页与本页同时显示</span></div></div>';
     var reasons=b.items.map(function(it,idx){
-      return '<tr><td class="bz-name">'+esc(it.name)+'</td><td><input type="text" data-f="reason" data-idx="'+idx+'" value="'+esc(it.reason||'')+'" placeholder="为什么值得推荐（须有业务规则/事实依据）"></td></tr>';
+      return '<tr><td class="bz-name">'+esc(it.name)+'</td><td><input type="text" data-f="reason" data-sid="'+esc(ensureSid(b,it))+'" value="'+esc(it.reason||'')+'" placeholder="为什么值得推荐（须有业务规则/事实依据）"></td></tr>';
     }).join('');
     var reasonTbl='<h4>推荐理由（独立配置 · 回答为什么值得推荐）</h4><div class="sys"><div class="twrap"><table class="bz-table" style="min-width:640px;"><thead><tr><th style="width:26%">场景</th><th style="width:74%">推荐理由</th></tr></thead><tbody>'+reasons+'</tbody></table></div></div>';
     return '<div class="bz-head"><button class="bz-back" id="backBtn">← 返回</button><div class="bz-title">'+esc(b.name)+'</div></div>'+
       '<div class="sys"><div class="twrap"><table class="bz-table" style="min-width:640px;"><thead><tr><th style="width:30%">场景名称</th><th style="width:32%">条件</th><th style="width:12%">顺序</th><th style="width:16%">权重</th><th style="width:10%">操作</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+wbar+assoc+reasonTbl+
-      '<div class="tip">条件为条件表达式（如 interv&lt;30），变量来自标签总线与行程事实；接送机/保险的条件待配置。研发按顺序+权重评估命中场景，带出推荐理由，再按业务主键 join 服务说明书得到服务id。理由可独立筛选与排序，进入模型二 B 的核心理由槽位。</div>';
+      '<div class="tip">条件为条件表达式（如 interv&lt;30），变量来自标签总线与行程事实；接送机/保险的条件待配置。研发按顺序+权重评估命中场景，带出推荐理由，再按业务主键 join 服务说明书得到服务id。理由可独立筛选与排序，进入模型二 B 的核心理由槽位。待确认权重绑定业务内稳定配置项标识（业务id+局部sid，如 car-s2）：上移/下移只改顺序、不改信息归属，确认只修改实际选中的场景；局部标识仅用于原型交互定位，不是新增全局关联主键。</div>';
   }
   function bizMaintHTML(){return bizCur?bizDetailHTML():bizHomeHTML();}
 
@@ -898,14 +904,15 @@ try{
         }
         if(act==='wconfirm'){
           var b3=null;BIZ.forEach(function(x){if(x.id===bizCur)b3=x;});
-          if(b3)Object.keys(bizPending).forEach(function(k){if(b3.items[+k])b3.items[+k].weight=bizPending[k];});
+          if(b3)Object.keys(bizPending).forEach(function(sid){var it=bizItemBySid(b3,sid);if(it)it.weight=bizPending[sid];});
           bizPending={};renderTab();return;
         }
       }
       var ob=ev.target.closest('[data-act="up"],[data-act="down"]');
       if(ob){
         var b=null;BIZ.forEach(function(x){if(x.id===bizCur)b=x;});
-        if(b){var i=+ob.dataset.idx;
+        if(b){var i=bizIdxBySid(b,ob.dataset.sid);
+          if(i<0)return;
           if(ob.dataset.act==='up'&&i>0){var t=b.items[i-1];b.items[i-1]=b.items[i];b.items[i]=t;}
           if(ob.dataset.act==='down'&&i<b.items.length-1){var t2=b.items[i+1];b.items[i+1]=b.items[i];b.items[i]=t2;}
           renderTab();}
@@ -939,9 +946,9 @@ try{
     var el=ev.target;if(!el.dataset||!el.dataset.f)return;
     var b=null;BIZ.forEach(function(x){if(x.id===bizCur)b=x;});
     if(!b)return;
-    var i=+el.dataset.idx;if(!b.items[i])return;
-    if(el.dataset.f==='weight'){bizPending[i]=el.value;renderTab();}
-    else{b.items[i][el.dataset.f]=el.value.trim();}
+    var it=bizItemBySid(b,el.dataset.sid);if(!it)return;
+    if(el.dataset.f==='weight'){bizPending[it.sid]=el.value;renderTab();}
+    else{it[el.dataset.f]=el.value.trim();}
   });
 
   document.getElementById('rolechips').addEventListener('click',function(ev){
