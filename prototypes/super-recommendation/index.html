@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>超级推荐系统 · 千人千面架构汇报</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;}
+  body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1f2937;background:#f8fafc;overflow:hidden;}
+  #topbar{position:relative;z-index:30;background:#fff;border-bottom:1px solid #e2e8f0;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;}
+  #topbar h1{font-size:17px;font-weight:800;color:#0f172a;white-space:nowrap;}
+  #topbar .sub{font-size:12px;color:#64748b;white-space:nowrap;}
+  .chiprow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+  .chiprow .lab{font-size:12px;color:#94a3b8;margin-right:2px;white-space:nowrap;}
+  .lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#475569;padding:3px 9px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;white-space:nowrap;}
+  .lg i{width:10px;height:10px;border-radius:3px;display:inline-block;}
+  .role-chip{font-size:12px;padding:5px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#475569;cursor:pointer;min-height:28px;}
+  .role-chip.on{background:#0f172a;color:#fff;border-color:#0f172a;}
+  .tbtn{font-size:13px;font-weight:600;padding:7px 14px;border-radius:8px;border:1px solid #0f172a;background:#0f172a;color:#fff;cursor:pointer;min-height:34px;}
+  .tbtn.ghost{background:#fff;color:#0f172a;}
+  .tbtn:hover{opacity:.88;}
+  #stage{position:absolute;left:0;right:0;top:0;bottom:0;overflow:hidden;}
+  #viewport{position:absolute;left:0;right:0;top:0;bottom:0;overflow:hidden;cursor:grab;touch-action:none;}
+  #viewport.dragging{cursor:grabbing;}
+  #world{position:absolute;left:0;top:0;width:2500px;height:1450px;transform-origin:0 0;}
+  #edges{position:absolute;left:0;top:0;width:2500px;height:1450px;pointer-events:none;}
+  .frame{position:absolute;border-radius:16px;border:1.5px dashed #cbd5e1;background:rgba(241,245,249,.55);}
+  .frame .flab{position:absolute;top:-13px;left:14px;font-size:13px;font-weight:700;padding:2px 12px;border-radius:999px;color:#fff;}
+  .node{position:absolute;width:250px;border-radius:12px;border:1.5px solid;padding:10px 12px;cursor:pointer;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.08);transition:opacity .25s,box-shadow .2s;}
+  .node:hover{box-shadow:0 4px 14px rgba(15,23,42,.16);}
+  .node b{display:block;font-size:14.5px;line-height:1.35;margin-bottom:3px;}
+  .node p{font-size:12px;color:#475569;line-height:1.45;}
+  .node .roles{margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;}
+  .rb{font-size:10.5px;padding:1px 7px;border-radius:999px;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;}
+  .xhint{display:block;margin-top:6px;font-size:11px;font-weight:700;color:#0f766e;background:#ccfbf1;border-radius:6px;padding:2px 8px;text-align:center;}
+  .node.dim{opacity:.22;}
+  .node.hot{box-shadow:0 0 0 3px rgba(245,158,11,.55),0 4px 14px rgba(15,23,42,.18);}
+  .node.sel{box-shadow:0 0 0 3px rgba(59,130,246,.5);}
+  .c-understand{background:#eff6ff;border-color:#60a5fa;} .c-understand b{color:#1e40af;}
+  .c-supply{background:#f0fdfa;border-color:#2dd4bf;} .c-supply b{color:#0f766e;}
+  .c-eng{background:#eef2ff;border-color:#818cf8;} .c-eng b{color:#3730a3;}
+  .c-decide{background:#fffbeb;border-color:#fbbf24;} .c-decide b{color:#92400e;}
+  .c-out{background:#faf5ff;border-color:#c084fc;} .c-out b{color:#6b21a8;}
+  .c-loop{background:#f8fafc;border-color:#94a3b8;border-style:dashed;} .c-loop b{color:#334155;}
+  #bus{position:absolute;left:380px;top:110px;width:18px;height:1340px;border-radius:9px;background:linear-gradient(#3b82f6,#14b8a6);opacity:.85;}
+  #buslab{position:absolute;left:330px;top:64px;width:120px;text-align:center;font-size:12px;font-weight:700;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:999px;padding:3px 0;cursor:pointer;}
+  #drawer{position:fixed;top:0;right:-1000px;width:960px;max-width:96vw;height:100%;background:#fff;border-left:1px solid #e2e8f0;box-shadow:-8px 0 24px rgba(15,23,42,.12);z-index:50;transition:right .28s ease;display:flex;flex-direction:column;}
+  #drawer.open{right:0;}
+  #drawer .dhead{padding:14px 18px 10px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:10px;}
+  #drawer .dhead b{font-size:16px;flex:1;}
+  #dclose{position:relative;z-index:60;border:1px solid #cbd5e1;background:#fff;border-radius:8px;width:38px;height:38px;font-size:17px;line-height:1;cursor:pointer;color:#475569;flex:none;}
+  #dclose:hover{background:#f1f5f9;color:#0f172a;border-color:#94a3b8;}
+  #dtabs{display:none;gap:4px;padding:8px 18px 0;border-bottom:1px solid #e2e8f0;background:#f8fafc;}
+  #dtabs.on{display:flex;}
+  #dtabs button{font-size:13px;font-weight:600;padding:9px 14px;border:none;background:none;color:#64748b;cursor:pointer;border-bottom:2.5px solid transparent;min-height:40px;}
+  #dtabs button.on{color:#0f172a;border-bottom-color:#f59e0b;}
+  #dbody{padding:16px 18px;overflow-y:auto;flex:1 1 auto;min-height:0;font-size:13.5px;line-height:1.65;color:#334155;}
+  #dbody h4{font-size:13px;color:#0f172a;margin:16px 0 6px;padding-left:8px;border-left:3px solid #f59e0b;}
+  #dbody h4:first-child{margin-top:0;}
+  #dbody ul{padding-left:18px;}
+  #dbody li{margin-bottom:4px;}
+  #dbody pre{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:11.5px;line-height:1.55;overflow-x:auto;font-family:ui-monospace,Menlo,Consolas,monospace;margin:6px 0;}
+  #dbody table{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0;}
+  #dbody th,#dbody td{border:1px solid #e2e8f0;padding:5px 8px;text-align:left;vertical-align:top;}
+  #dbody th{background:#f8fafc;color:#0f172a;}
+  #dbody .tip{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#92400e;margin-top:12px;}
+  .sys{border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;margin:8px 0;background:#fff;}
+  .sys .sysbar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f1f5f9;border-bottom:1px solid #e2e8f0;flex-wrap:wrap;}
+  .sys .sysbar .sysname{font-size:12.5px;font-weight:700;color:#0f172a;}
+  .sys .add-btn{font-size:12px;font-weight:700;color:#fff;background:#0f766e;border:none;border-radius:6px;padding:5px 12px;cursor:pointer;min-height:28px;}
+  .sys .reset-btn{font-size:11.5px;color:#475569;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:4px 10px;cursor:pointer;min-height:28px;}
+  .sys .twrap{overflow-x:auto;max-height:420px;overflow-y:auto;}
+  .sys table{font-size:11.5px;margin:0;border-collapse:separate;border-spacing:0;}
+  .sys th{background:#f8fafc;white-space:nowrap;position:sticky;top:0;z-index:2;}
+  .sys td,.sys th{border-right:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;padding:5px 8px;}
+  .sys td:first-child,.sys th:first-child{position:sticky;left:0;background:#fff;z-index:1;}
+  .sys th:first-child{z-index:3;background:#f8fafc;}
+  .sys td .nm{font-weight:700;color:#0f172a;white-space:nowrap;}
+  .sys td .idv{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:#475569;}
+  .sys td .extv{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:#475569;}
+  .sys tr.newrow td{background:#ecfdf5;}
+  .st{font-size:10.5px;padding:1px 7px;border-radius:999px;white-space:nowrap;}
+  .st-on{background:#dcfce7;color:#15803d;}
+  .st-mid{background:#fef9c3;color:#a16207;}
+  .st-off{background:#f1f5f9;color:#64748b;}
+  /* 业务池场景配置（与业务信息池-场景配置表一致） */
+  .bz-name{color:#0d9488;font-weight:700;white-space:nowrap;}
+  .bz-scenes{line-height:1.7;}
+  .bz-link{color:#0d9488;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .bz-link:hover{text-decoration:underline;}
+  .goods-ops{white-space:nowrap;}
+  .attr-tag{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600;}
+  .attr-high{background:#fee2e2;color:#b91c1c;}
+  .attr-mid{background:#dbeafe;color:#1d4ed8;}
+  .attr-base{background:#f1f5f9;color:#475569;}
+  .bz-empty{color:#cbd5e1;font-size:12px;}
+  .bz-head{display:flex;align-items:center;gap:12px;margin:4px 0 8px;}
+  .bz-back{font-size:12.5px;color:#475569;border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;}
+  .bz-title{font-size:14px;font-weight:700;color:#0d9488;}
+  .bz-table input[type=text]{width:100%;font-size:12.5px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#1f2937;font-family:inherit;}
+  .bz-table input.cond{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;}
+  .bz-table input:focus{outline:none;border-color:#0d9488;}
+  .bz-table select{font-size:12px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#1f2937;}
+  .bz-order{font-weight:700;text-align:center;}
+  .bz-ops{display:flex;gap:6px;justify-content:center;}
+  .bz-ops button{font-size:13px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;width:30px;height:30px;cursor:pointer;color:#475569;}
+  .bz-ops button:hover:not(:disabled){background:#f0fdfa;border-color:#0d9488;color:#0d9488;}
+  .bz-ops button:disabled{opacity:.35;cursor:default;}
+  .bz-chip{display:inline-block;border:1px solid #c9d6f2;background:#f2f6ff;color:#2b4a9b;border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:700;margin:2px 4px 2px 0;}
+  .bz-bar{display:flex;align-items:center;gap:10px;margin:10px 0 2px;flex-wrap:wrap;}
+  .bz-bar .note{font-size:11.5px;color:#8a94a6;}
+  .bz-newform{border:1.5px dashed #b9c6e8;border-radius:10px;background:#f8faff;padding:12px;margin:0 0 12px;}
+  .bz-newform .frow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px;}
+  .bz-newform label{font-size:11.5px;font-weight:700;color:#5b6472;}
+  .bz-newform input{border:1px solid #d5d9e2;border-radius:6px;padding:6px 9px;font-size:12.5px;width:200px;}
+  .bz-newform .err{color:#b4232a;font-size:11.5px;font-weight:700;}
+  .bz-assoc{border:1px solid #e3e6ec;border-radius:10px;background:#fbfcfe;padding:12px;margin-top:12px;}
+  .bz-assoc h5{font-size:12.5px;color:#17458f;margin-bottom:8px;}
+  .bz-assoc select{border:1px solid #d5d9e2;border-radius:6px;padding:6px 8px;font-size:12px;background:#fff;max-width:280px;}
+  .addform{display:none;border-top:1px dashed #94a3b8;padding:10px;background:#f0fdfa;}
+  .addform.on{display:block;}
+  .addform .fgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px;}
+  .addform label{font-size:11px;color:#0f766e;font-weight:700;display:block;margin-bottom:2px;}
+  .addform input,.addform select{width:100%;font-size:12px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#1f2937;}
+  .addform .fbtns{margin-top:8px;display:flex;gap:8px;}
+  .addform .save-btn{font-size:12.5px;font-weight:700;background:#0f766e;color:#fff;border:none;border-radius:6px;padding:6px 16px;cursor:pointer;min-height:32px;}
+  .addform .cancel-btn{font-size:12.5px;background:#fff;color:#475569;border:1px solid #cbd5e1;border-radius:6px;padding:6px 14px;cursor:pointer;min-height:32px;}
+  #dtoast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#0f172a;color:#fff;font-size:12.5px;padding:8px 18px;border-radius:999px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:60;}
+  #dtoast.on{opacity:1;}
+  #demobar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(760px,94vw);background:#0f172a;color:#f1f5f9;border-radius:14px;padding:12px 16px;z-index:40;display:none;box-shadow:0 8px 28px rgba(15,23,42,.35);}
+  #demobar.on{display:block;}
+  #demobar .dstep{font-size:11.5px;color:#94a3b8;margin-bottom:3px;}
+  #demobar .dtitle{font-size:14.5px;font-weight:700;color:#fbbf24;margin-bottom:3px;}
+  #demobar .dtext{font-size:12.5px;line-height:1.55;color:#e2e8f0;}
+  #demobar .dctl{display:flex;gap:8px;margin-top:9px;align-items:center;}
+  .dbtn{font-size:12.5px;padding:6px 14px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f1f5f9;cursor:pointer;min-height:32px;}
+  .dbtn.main{background:#f59e0b;border-color:#f59e0b;color:#0f172a;font-weight:700;}
+  .dbtn:disabled{opacity:.4;cursor:default;}
+  #dprog{flex:1;height:4px;background:#334155;border-radius:2px;overflow:hidden;}
+  #dprog i{display:block;height:100%;background:#f59e0b;width:0;transition:width .3s;}
+  #zoomctl{position:fixed;right:14px;bottom:14px;z-index:35;display:flex;flex-direction:column;gap:6px;}
+  #zoomctl button{width:44px;height:44px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-size:17px;cursor:pointer;color:#334155;box-shadow:0 1px 4px rgba(15,23,42,.1);}
+  #hint{position:absolute;left:14px;top:12px;z-index:20;font-size:12px;color:#64748b;background:rgba(255,255,255,.92);border:1px solid #e2e8f0;border-radius:999px;padding:5px 14px;pointer-events:none;}
+  @media (max-width:760px){
+    #topbar .sub{display:none;}
+    #drawer{width:100vw;max-width:100vw;}
+    #hint{display:none;}
+    .addform .fgrid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div id="topbar">
+  <h1>超级推荐系统 · 千人千面</h1>
+  <span class="sub">7 模块直连决策层 · 加工链路点开即见 · 面向产品 / 研发 / 运营负责人</span>
+  <div class="chiprow">
+    <span class="lab">图例</span>
+    <span class="lg"><i style="background:#60a5fa"></i>理解层</span>
+    <span class="lg"><i style="background:#2dd4bf"></i>供给池</span>
+    <span class="lg"><i style="background:#818cf8"></i>加工链路（点池展开）</span>
+    <span class="lg"><i style="background:#fbbf24"></i>决策层</span>
+    <span class="lg"><i style="background:#c084fc"></i>输出</span>
+    <span class="lg"><i style="background:#94a3b8"></i>回流</span>
+  </div>
+  <div class="chiprow" id="rolechips">
+    <span class="lab">按角色看分工</span>
+    <button class="role-chip on" data-role="all">全部</button>
+    <button class="role-chip" data-role="产品">产品</button>
+    <button class="role-chip" data-role="研发">研发</button>
+    <button class="role-chip" data-role="算法">算法</button>
+    <button class="role-chip" data-role="运营">运营</button>
+  </div>
+  <div class="chiprow" style="margin-left:auto;">
+    <button class="tbtn ghost" id="btn-overview">系统总览</button>
+    <button class="tbtn" id="btn-demo">▶ 演示：行程 10001</button>
+  </div>
+</div>
+
+<div id="stage">
+  <div id="viewport">
+    <div id="hint">点击内容池：展开加工链路 + 查看说明书系统 · 拖拽平移 · 滚轮缩放</div>
+    <div id="world">
+      <svg id="edges" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker>
+          <marker id="arrhot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"/></marker>
+        </defs>
+        <g id="edgeg"></g>
+      </svg>
+
+      <div class="frame" style="left:40px;top:70px;width:290px;height:330px;"><span class="flab" style="background:#1d4ed8;">理解层 · 输入侧（筛选条件）</span></div>
+      <div class="frame" style="left:40px;top:440px;width:290px;height:960px;"><span class="flab" style="background:#0f766e;">供给层 · 6 个内容池（一人一池）</span></div>
+      <div class="frame" style="left:1530px;top:560px;width:900px;height:200px;"><span class="flab" style="background:#b45309;">决策层 · 三段式（研发一次性建设）</span></div>
+
+      <div id="bus"></div>
+      <div id="buslab">统一标签总线</div>
+
+      <div class="node c-understand" id="n-scene" data-roles="产品,研发" style="left:70px;top:130px;width:230px;">
+        <b>🧭 场景识别模块</b><p>行程阶段 × 出行性质 → 标准场景标签（如 DEP_WAIT 出发-候机）</p>
+        <div class="roles"><span class="rb">产品定口径</span><span class="rb">研发建服务</span></div>
+      </div>
+      <div class="node c-understand" id="n-profile" data-roles="算法,产品" style="left:70px;top:270px;width:230px;">
+        <b>👤 用户画像</b><p>长期偏好 · 消费层级 · 历史行为 → 人群标签（favor / fields…）</p>
+        <div class="roles"><span class="rb">算法建模</span><span class="rb">产品定标签</span></div>
+      </div>
+
+      <div class="node c-supply" id="n-svc" data-roles="产品,研发" style="left:70px;top:500px;width:230px;">
+        <b>🛎 服务信息池</b><p>单次航延险 / 特惠送机 / 中转-免费住宿… 规则配置见说明书</p>
+        <div class="roles"><span class="rb">服务产品维护</span><span class="rb">研发建接口</span></div>
+        <span class="xhint">⊕ 展开加工链路 · 看说明书</span>
+      </div>
+      <div class="node c-supply" id="n-biz" data-roles="产品,运营" style="left:70px;top:660px;width:230px;">
+        <b>🏢 业务信息池</b><p>会员权益 / 接送机 / 保险 · 场景配置（高/中/低 + 顺序）</p>
+        <div class="roles"><span class="rb">业务产品</span><span class="rb">业务运营</span></div>
+        <span class="xhint">⊕ 展开加工链路 · 看说明书</span>
+      </div>
+      <div class="node c-supply" id="n-coupon" data-roles="研发" style="left:70px;top:820px;width:230px;">
+        <b>🎟 优惠信息池</b><p>券批次/名称/类型/金额 + 持有状态与发放来源（无管理端，研发取数）</p>
+        <div class="roles"><span class="rb">研发对接券中心</span></div>
+        <span class="xhint">⊕ 展开加工链路 · 看研发说明</span>
+      </div>
+      <div class="node c-supply" id="n-goods" data-roles="产品" style="left:70px;top:980px;width:230px;">
+        <b>🛒 商品信息池</b><p>机票(codeid) · 酒店/度假/用车(product_id)；商品标签 + 访问/点击次数</p>
+        <div class="roles"><span class="rb">品类产品</span></div>
+        <span class="xhint">⊕ 展开加工链路 · 看说明书</span>
+      </div>
+      <div class="node c-supply" id="n-content" data-roles="运营" style="left:70px;top:1140px;width:230px;">
+        <b>📖 内容池</b><p>攻略 · 榜单 · 种草内容（目的地相关）</p>
+        <div class="roles"><span class="rb">内容运营</span></div>
+        <span class="xhint">⊕ 展开加工链路 · 看说明书</span>
+      </div>
+      <div class="node c-supply" id="n-trip" data-roles="产品" style="left:70px;top:1300px;width:230px;">
+        <b>🧳 行程上下文池</b><p>行程变量字典：目的 / 同行人 / 时刻 / 天气… 按价值分级</p>
+        <div class="roles"><span class="rb">行程产品维护</span></div>
+        <span class="xhint">⊕ 展开加工链路 · 看说明书</span>
+      </div>
+
+      <div id="chains"></div>
+
+      <div class="node c-decide" id="n-filter" data-roles="研发" style="left:1560px;top:620px;width:240px;">
+        <b>STEP 1 · 硬规则过滤</b><p>代码确定性执行：启停状态 / 资格 / 有效期 / 疲劳度 / 互斥 / 合规，一票否决</p>
+        <div class="roles"><span class="rb">研发建引擎</span></div>
+      </div>
+      <div class="node c-decide" id="n-rank" data-roles="算法" style="left:1860px;top:620px;width:240px;">
+        <b>STEP 2 · 排序选品</b><p>场景匹配 + 偏好 + 转化预估；跨池仲裁与配额、打散，选 Top N</p>
+        <div class="roles"><span class="rb">算法建模</span></div>
+      </div>
+      <div class="node c-decide" id="n-llm" data-roles="算法,产品" style="left:2160px;top:620px;width:240px;">
+        <b>STEP 3 · LLM 文案组装</b><p>物料事实 + 场景 + 画像 → 个性化文案；事实校验，失败降级标准文案</p>
+        <div class="roles"><span class="rb">算法建链路</span><span class="rb">产品供素材</span></div>
+      </div>
+
+      <div class="node c-out" id="n-output" data-roles="运营" style="left:2160px;top:880px;width:240px;">
+        <b>📱 千人千面推荐卡片</b><p>同一物料，不同人不同表达：商务讲效率，亲子讲省心</p>
+        <div class="roles"><span class="rb">运营看效果</span></div>
+      </div>
+
+      <div class="node c-loop" id="n-feedback" data-roles="运营,算法" style="left:1560px;top:1180px;width:320px;">
+        <b>↺ 效果回流闭环</b><p>曝光 / 点击 / 转化分池归因 → 运营迭代规则、算法训练模型、画像修正标签</p>
+        <div class="roles"><span class="rb">运营迭代</span><span class="rb">算法训练</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="drawer">
+  <div class="dhead"><b id="dtitle">详情</b><button id="dclose" aria-label="关闭">✕</button></div>
+  <div id="dtabs">
+    <button data-tab="0" class="on" id="tab0btn">① 维护 · 说明书系统</button>
+    <button data-tab="1">② 研发 · 资格关联</button>
+    <button data-tab="2">③ 因子加工</button>
+  </div>
+  <div id="dbody"></div>
+  <div id="dtoast"></div>
+</div>
+
+<div id="demobar">
+  <div class="dstep" id="dstep">第 1 / 9 步</div>
+  <div class="dtitle" id="dtitle2"></div>
+  <div class="dtext" id="dtext"></div>
+  <div class="dctl">
+    <button class="dbtn" id="dprev">上一步</button>
+    <button class="dbtn main" id="dplay">自动播放</button>
+    <button class="dbtn" id="dnext">下一步</button>
+    <div id="dprog"><i></i></div>
+    <button class="dbtn" id="dexit">退出演示</button>
+  </div>
+</div>
+
+<div id="zoomctl">
+  <button id="zin" aria-label="放大">＋</button>
+  <button id="zout" aria-label="缩小">－</button>
+  <button id="zfit" aria-label="重置视图" style="font-size:13px;">适配</button>
+</div>
+
+<noscript><div style="padding:20px;font-size:14px;">本页交互需要 JavaScript。核心链路：场景识别+用户画像（理解层）→ 服务/业务/优惠/商品/内容/行程上下文 6 池（供给层，产品维护四档规则说明书）→ 研发资格接口实时关联行程生成标准化因子 → 硬规则过滤 → 排序选品 → LLM 文案组装 → 千人千面卡片 → 效果回流各池迭代。</div></noscript>
+
+<script>
+(function(){
+"use strict";
+try{
+  var world=document.getElementById('world'),viewport=document.getElementById('viewport'),stage=document.getElementById('stage'),
+      edgeg=document.getElementById('edgeg'),drawer=document.getElementById('drawer'),dbody=document.getElementById('dbody'),
+      dtitle=document.getElementById('dtitle'),dtabs=document.getElementById('dtabs'),topbar=document.getElementById('topbar'),
+      chainsBox=document.getElementById('chains'),dtoasts=document.getElementById('dtoast');
+  var W=2500,H=1450,pan={x:0,y:0},scale=1;
+
+  /* 关闭抽屉：尽早绑定，避免后续初始化异常阻断；按钮委托 + Esc 双保险 */
+  function closeDrawer(){
+    drawer.classList.remove('open');
+    document.querySelectorAll('.node.sel').forEach(function(n){n.classList.remove('sel');});
+  }
+  document.addEventListener('click',function(ev){
+    if(ev.target && ev.target.closest && ev.target.closest('#dclose')) closeDrawer();
+  });
+  document.addEventListener('keydown',function(ev){
+    if(ev.key==='Escape') closeDrawer();
+  });
+  var POOL_IDS=['svc','biz','coupon','goods','content','trip'];
+  var expanded={svc:false,biz:false,coupon:false,goods:false,content:false,trip:false};
+
+  function layoutStage(){stage.style.top=topbar.offsetHeight+'px';}
+  layoutStage();window.addEventListener('resize',function(){layoutStage();fit();});
+  function apply(){world.style.transform='translate('+pan.x+'px,'+pan.y+'px) scale('+scale+')';}
+  function fit(){var vw=viewport.clientWidth,vh=viewport.clientHeight;scale=Math.min(vw/W,vh/H)*0.97;pan.x=(vw-W*scale)/2;pan.y=(vh-H*scale)/2;apply();}
+
+  /* ===== 说明书 15 列骨架（服务池与用户表逐列逐行一致） ===== */
+  function cols15(idl,nl){return [
+    {k:'id',l:idl},{k:'n',l:nl},{k:'dom',l:'领域'},{k:'biz',l:'业务分类'},
+    {k:'must',l:'必推'},{k:'pri',l:'优先推'},{k:'can',l:'可推'},{k:'no',l:'不可推'},
+    {k:'ext',l:'扩展字段'},{k:'creator',l:'创建人'},{k:'start',l:'开始时间'},{k:'end',l:'结束时间'},
+    {k:'st',l:'启停状态'},{k:'editor',l:'最后修改人'},{k:'chg',l:'修改内容'}
+  ];}
+  var POOLS={
+    svc:{name:'🛎 服务信息池',who:'服务产品',iface:'资格接口（各服务履约方提供）',sysname:'服务说明书维护系统',
+      ph:'如：贵宾厅',cols:cols15('服务id','服务名称'),tw:1560,
+      rows:[
+        {id:'1234',n:'单次航延险',dom:'保险',biz:'航延险',must:'favor=insure_delay（航延偏好）',pri:'weather=雨，雪（恶劣天气）',can:'dept_inf>6（起飞前6小时）',no:'fields=insure_delay（买了航延险）',ext:'{"source":"xxxxx","amount":"xxx"}',creator:'示例产品A',start:'',end:'',st:'开启',editor:'示例产品A',chg:'新建'},
+        {id:'5678',n:'特惠送机',dom:'用车',biz:'送机',must:'favor=car_coupon（送机偏好）',pri:'if_car_coupon=1（满足特惠租车）',can:'dept_inf>3（起飞前3小时）',no:'fields=car（买了送机）',ext:'',creator:'示例产品B',start:'',end:'',st:'审核中',editor:'示例产品A',chg:'修改服务id'},
+        {id:'1112',n:'中转-免费住宿',dom:'中转',biz:'免费住宿',must:'if_need=1（中转场景且需要住宿）',pri:'transfertime>6（中转大于6小时）',can:'transfer=1（中转场景）',no:'transfer=0（非中转场景）',ext:'',creator:'示例产品C',start:'',end:'',st:'关闭',editor:'示例产品A',chg:'修改必推规则'}
+      ],
+      selects:{st:['开启','审核中','关闭'],dom:['保险','用车','中转','贵宾厅','特殊旅客关怀']},
+      assocExample:'<table><tr><th>服务id</th><th>已持有</th><th>有资格</th><th>命中档</th></tr><tr><td>1234 单次航延险</td><td>否</td><td>是</td><td>必推（favor=insure_delay 命中）</td></tr><tr><td>5678 特惠送机</td><td>否</td><td>是</td><td>可推（dept_inf=20&gt;3）</td></tr><tr><td>1112 中转-免费住宿</td><td>否</td><td>否（非中转）</td><td>不可推（transfer=0）</td></tr></table>',
+      factor:'{\n "行程id":"10001","用户id":"88888","服务id":"1234",\n "服务名称":"单次航延险","启停状态":"开启",\n "行程信息":{"航班号":"CA1234","weather":"雨","dept_inf":20},\n "用户事实":{"favor":["insure_delay"],"fields":[]},\n "规则":{\n  "必推":["favor=insure_delay"],\n  "优先推":["weather=雨，雪"],\n  "可推":["dept_inf>6"],\n  "不可推":["fields=insure_delay"]\n },\n "扩展字段":{"source":"xxxxx","amount":"xxx"},\n "说明书版本":"v1.3"\n}',
+      tip:'能用 ≠ 要推：fields=insure_delay（已买航延险）写在不可推格，引擎一票否决；推不推由四档条件表达式判。'},
+    biz:{name:'🏢 业务信息池',who:'业务产品 + 业务运营',iface:'权益资格接口（会员系统提供）',sysname:'业务说明书维护系统',
+      ph:'如：新客礼包',cols:cols15('权益id','权益名称'),tw:1560,
+      rows:[
+        {id:'BIZ_DAY',n:'会员日权益',dom:'会员',biz:'会员日',must:'level>=gold（金卡及以上）',pri:'miles_expire<30（里程30天内过期）',can:'if_member=1（会员）',no:'fields=member_day（已领取）',ext:'',creator:'业务产品',start:'每月8日',end:'每月8日',st:'开启',editor:'业务产品',chg:'新建'},
+        {id:'BIZ_MILE',n:'里程加速',dom:'会员',biz:'里程',must:'',pri:'miles_expire<30（里程将过期）',can:'if_member=1（会员）',no:'miles=0（无里程）',ext:'',creator:'业务运营',start:'',end:'',st:'开启',editor:'业务运营',chg:'新建'}
+      ],
+      selects:{st:['开启','审核中','关闭'],dom:['会员','活动','导流']},
+      assocExample:'<table><tr><th>业务id</th><th>命中场景（功能）</th><th>权重/顺序</th><th>join 服务id</th><th>服务名称</th></tr><tr><td>ins 保险</td><td>恶劣天气</td><td>高 / 1</td><td>1234</td><td>单次航延险</td></tr><tr><td>car 接送机</td><td>接送机老用户</td><td>高 / 1</td><td>5678</td><td>特惠送机</td></tr><tr><td>member 会员权益</td><td>续费（interv=20&lt;30）</td><td>高 / 1</td><td>待登记</td><td>会员服务待服务说明书登记</td></tr></table>',
+      factor:'{\n "行程id":"10001","用户id":"88888",\n "服务id":"1234","服务名称":"单次航延险",\n "业务id":"ins","业务名称":"保险",\n "命中场景":"恶劣天气","权重":"高","顺序":1,\n "行程信息":{"weather":"雨","dept_inf":20},\n "规则":{"必推":["favor=insure_delay"],"不可推":["fields=insure_delay"]},\n "扩展字段":{"source":"xxxxx","amount":"xxx"},\n "说明书版本":"v1.3"\n}',
+      tip:'业务主键（member/car/ins）join 服务说明书的领域/业务分类：既知道推什么服务，又知道推该业务的什么功能。权重高/中/低进排序加权，顺序决定同权重内的展示先后。'},
+    coupon:{name:'🎟 优惠信息池',who:'研发按产品逻辑开发（无独立优惠券管理端）',iface:'券中心 / 营销接口：用户券全量信息 + 持有状态与发放来源',sysname:'券信息采集（研发取数，非配置端）',
+      ph:'如：安检立减券',cols:cols15('券id','券名称'),tw:1560,
+      rows:[
+        {id:'CPN_TRANSFER',n:'接送机券',dom:'营销',biz:'用车券',must:'favor=car_coupon（送机偏好）',pri:'if_hotel=0（酒店未订）',can:'dept_inf>24（起飞前24小时）',no:'fields=cpn_transfer（已领取）',ext:'{"batch":"CPN202612","type":"立减","amount":"30","threshold":"100"}',creator:'研发取数',start:'',end:'2026-12-31',st:'开启',editor:'研发取数',chg:'批次/类型/金额随接口实时同步'},
+        {id:'CPN_HTL',n:'酒店立减券',dom:'营销',biz:'酒店券',must:'if_flight=1（机票已订）',pri:'favor=price_sensitive（价格敏感）',can:'dept_inf>72（起飞前72小时）',no:'budget=0（预算耗尽）',ext:'{"batch":"CPN202611","type":"立减","amount":"50","threshold":"300"}',creator:'研发取数',start:'',end:'2027-01-15',st:'开启',editor:'研发取数',chg:'批次/类型/金额随接口实时同步'}
+      ],
+      selects:{st:['开启','审核中','关闭'],dom:['营销']},
+      devFields:[
+        {k:'batch',l:'券批次',d:'券活动批次号，标识同一批发放的券',ex:'CPN202612'},
+        {k:'name',l:'优惠名称',d:'券的展示名称',ex:'接送机立减券'},
+        {k:'type',l:'券类型',d:'立减 / 折扣 / 兑换 / 套餐折扣等',ex:'立减'},
+        {k:'amount',l:'金额',d:'面额金额（LLM 不可改写，以接口为准）',ex:'30'},
+        {k:'threshold',l:'使用门槛',d:'满减门槛 / 适用条件',ex:'满100可用'},
+        {k:'valid',l:'有效期',d:'券的起止可用时间',ex:'2026-12-31'},
+        {k:'budget',l:'预算/库存',d:'预算余量或可领库存（硬约束）',ex:'62%'},
+        {k:'hold_status',l:'持有状态',d:'用户已持有（账户内未使用）/ 待发放（运营或业务方下发中、尚未到账）',ex:'已持有'},
+        {k:'source',l:'发放来源',d:'运营活动定向 / 业务方下发 / 用户自主领取',ex:'运营活动'}
+      ],
+      assocExample:'<table><tr><th>券id</th><th>持有状态</th><th>发放来源</th><th>预算余量</th><th>命中档</th></tr><tr><td>CPN_TRANSFER</td><td>已持有</td><td>运营活动</td><td>62%</td><td>必推（送机偏好）</td></tr><tr><td>CPN_HTL</td><td>待发放</td><td>业务方下发</td><td>41%</td><td>必推（机票已订）</td></tr></table>',
+      factor:'{\n "行程id":"10001","用户id":"88888","券id":"CPN_TRANSFER",\n "券批次":"CPN202612","券名称":"接送机券","券类型":"立减",\n "金额":30,"门槛":"满100可用","有效期":"2026-12-31","预算余量":0.62,\n "持有状态":"已持有","发放来源":"运营活动",\n "规则":{"必推":["favor=car_coupon"],"不可推":["fields=cpn_transfer","budget=0"]},\n "说明书版本":"v1.8"\n}',
+      tip:'优惠池无独立管理端：批次/名称/类型/金额等由研发从券中心接口实时取数；持有状态与发放来源一并维护并透传到因子，金额类字段 LLM 不可改写。'},
+    goods:{name:'🛒 商品信息池',who:'品类产品（机票/酒店/度假/用车）',iface:'商品标签 + 行为指标接口（商品/埋点系统提供）',sysname:'商品说明书 · 标签后台',
+      ph:'如：目的地用车',tw:2200,
+      cols:[
+        {k:'id',l:'product_id / codeid'},{k:'n',l:'商品名称'},{k:'dom',l:'品类'},
+        {k:'topic',l:'标签主题'},{k:'en',l:'标签英文名'},{k:'cn',l:'标签中文名'},{k:'dtype',l:'数据类型'},
+        {k:'views',l:'访问次数'},{k:'clicks',l:'点击次数'},
+        {k:'createway',l:'创建方式'},{k:'period',l:'上线周期'},{k:'updateway',l:'更新方式'},{k:'st',l:'标签状态'},
+        {k:'calltime',l:'最近调用时间'},{k:'callDays',l:'近一月调用天数'},{k:'creator',l:'创建人'},{k:'shence',l:'导出至神策'}
+      ],
+      rows:[
+        {id:'HTL_DEST',n:'目的地酒店',dom:'酒店',topic:'酒店商品访问',en:'last3day_hotelView_count',cn:'近3天浏览酒店商品次数',dtype:'整数',views:'128',clicks:'—',createway:'自助式开发',period:'永久',updateway:'实时(2.0离线+实时)',st:'已上线',calltime:'2026/5/28 10:04:58',callDays:'30',creator:'示例产品A',shence:'是'},
+        {id:'HTL_DEST',n:'目的地酒店',dom:'酒店',topic:'酒店商品点击',en:'last3day_hotelClick_count',cn:'近3天点击酒店商品次数',dtype:'整数',views:'—',clicks:'12',createway:'自助式开发',period:'永久',updateway:'实时',st:'已上线',calltime:'2026/5/28 10:04:58',callDays:'30',creator:'示例产品A',shence:'是'},
+        {id:'CAR_001',n:'接送机用车',dom:'用车',topic:'用车商品访问',en:'last3day_carView_count',cn:'近3天浏览用车商品次数',dtype:'整数',views:'96',clicks:'—',createway:'自助式开发',period:'永久',updateway:'实时(2.0离线+实时)',st:'已上线',calltime:'2026/5/28 09:40:49',callDays:'30',creator:'示例产品A',shence:'是'},
+        {id:'VAC_PKG',n:'度假套餐',dom:'度假',topic:'商城商品访问',en:'last3day_mallView_count',cn:'近3天浏览商城商品次数',dtype:'整数',views:'54',clicks:'—',createway:'自助式开发',period:'永久',updateway:'实时',st:'已上线',calltime:'2026/5/28 09:37:20',callDays:'30',creator:'示例产品A',shence:'是'},
+        {id:'CA1234',n:'备选航班舱位',dom:'机票',topic:'机票商品访问',en:'last3day_visaView_count',cn:'近3天浏览签证业务页面次数',dtype:'整数',views:'0',clicks:'0',createway:'自助式开发',period:'永久',updateway:'实时',st:'已上线',calltime:'2025/7/25 11:36:53',callDays:'0',creator:'示例产品A',shence:'否'}
+      ],
+      selects:{st:['已上线','审核中','关闭'],dom:['酒店','度假','机票','用车'],shence:['是','否']},
+      assocExample:'<table><tr><th>主键</th><th>品类</th><th>命中标签</th><th>访问/点击</th><th>可售</th></tr><tr><td>HTL_DEST（product_id）目的地酒店</td><td>酒店</td><td>酒店商品访问 / 点击</td><td>128 / 12</td><td>是</td></tr><tr><td>CA1234（codeid）备选航班</td><td>机票</td><td>机票商品访问</td><td>0 / 0</td><td>是</td></tr></table>',
+      factor:'{\n "行程id":"10001","用户id":"88888","product_id":"HTL_DEST",\n "商品名称":"目的地酒店","品类":"酒店",\n "标签":[{"en":"last3day_hotelView_count","cn":"近3天浏览酒店商品次数"}],\n "行为指标":{"访问次数":128,"点击次数":12},\n "标签状态":"已上线","说明书版本":"v3.0"\n}',
+      tip:'主键双轨：酒店/度假/用车用 product_id，机票用 codeid；一行一个商品标签，访问次数（浏览）与点击次数随标签带出，行为指标来自埋点、实时或短缓存同步。'},
+    content:{name:'📖 内容池',who:'内容运营',iface:'内容标签接口（内容中心提供）',sysname:'内容说明书维护系统',
+      ph:'如：亲子乐园榜单',cols:cols15('内容id','内容名称'),tw:1560,
+      rows:[
+        {id:'GUIDE_DEST',n:'目的地攻略',dom:'内容',biz:'攻略',must:'if_firstvisit=1（首次到访）',pri:'favor=food（美食兴趣）',can:'dept_inf>48（起飞前48小时）',no:'read=1（已读同主题）',ext:'',creator:'内容运营',start:'',end:'',st:'开启',editor:'内容运营',chg:'新建'},
+        {id:'RANK_FOOD',n:'美食榜单',dom:'内容',biz:'榜单',must:'',pri:'if_arrived=1（已到达）',can:'stage=mid（行中）',no:'expired=1（内容过期）',ext:'',creator:'内容运营',start:'',end:'',st:'开启',editor:'内容运营',chg:'修改优先推规则'}
+      ],
+      selects:{st:['开启','审核中','关闭'],dom:['内容']},
+      assocExample:'<table><tr><th>内容id</th><th>已读</th><th>有效</th><th>命中档</th></tr><tr><td>GUIDE_DEST 攻略</td><td>否</td><td>是</td><td>必推（首次到访）</td></tr><tr><td>RANK_FOOD 榜单</td><td>否</td><td>是</td><td>可推（行中才优先）</td></tr></table>',
+      factor:'{\n "行程id":"10001","用户id":"88888","服务id":"GUIDE_DEST",\n "内容名称":"目的地攻略","启停状态":"开启",\n "用户事实":{"if_firstvisit":1,"read":0},\n "规则":{"必推":["if_firstvisit=1"],"不可推":["read=1","expired=1"]},\n "说明书版本":"v1.2"\n}',
+      tip:'停留与复访也是回流指标，不只看转化。'},
+    trip:{name:'🧳 行程上下文池',who:'行程产品',iface:'行程事实接口（订单 / 航班动态 / 行程服务提供）',sysname:'行程上下文说明书',
+      ph:'如：行程目的',tw:1200,
+      cols:[
+        {k:'id',l:'行程英文名'},{k:'n',l:'行程中文名'},{k:'desc',l:'说明'},{k:'attr',l:'属性'},{k:'dtype',l:'数据类型'},{k:'st',l:'状态'}
+      ],
+      rows:[
+        {id:'trip_purpose',n:'行程目的',desc:'商务 / 亲子 / 度假 / 携老，决定话术方向与品类偏向',attr:'高价值',dtype:'枚举',st:'已上线'},
+        {id:'companion',n:'同行人构成',desc:'携童 / 携老 / 多人出行，影响家庭类与容量扩容推荐',attr:'高价值',dtype:'枚举',st:'已上线'},
+        {id:'weather',n:'天气',desc:'出发 / 到达天气，恶劣天气触发保障类推荐',attr:'中价值',dtype:'枚举',st:'已上线'},
+        {id:'flight_status',n:'航班状态',desc:'正常 / 延误 / 取消，触发延误相关服务与文案',attr:'中价值',dtype:'枚举',st:'已上线'},
+        {id:'dept_inf',n:'起飞前时长',desc:'距起飞小时数，判断行前 / 临出行阶段',attr:'基础信息',dtype:'整数',st:'已上线'},
+        {id:'transfer',n:'是否中转',desc:'中转场景判断免费住宿等中转类服务',attr:'基础信息',dtype:'布尔',st:'已上线'}
+      ],
+      selects:{attr:['高价值','中价值','基础信息'],st:['已上线','审核中','关闭']},
+      assocExample:'<table><tr><th>行程英文名</th><th>行程中文名</th><th>当前取值</th><th>属性</th></tr><tr><td>trip_purpose</td><td>行程目的</td><td>亲子</td><td>高价值</td></tr><tr><td>weather</td><td>天气</td><td>雨</td><td>中价值</td></tr><tr><td>dept_inf</td><td>起飞前时长</td><td>20h</td><td>基础信息</td></tr></table>',
+      factor:'{\n "行程id":"10001","用户id":"88888",\n "行程上下文":[\n  {"code":"trip_purpose","cn":"行程目的","value":"亲子","attr":"高价值"},\n  {"code":"weather","cn":"天气","value":"雨","attr":"中价值"},\n  {"code":"dept_inf","cn":"起飞前时长","value":20,"attr":"基础信息"}\n ],\n "说明书版本":"v1.1"\n}',
+      tip:'行程上下文是行程变量字典：属性分级（高价值 / 中价值 / 基础信息）作为排序权重参考；变量取值由订单、航班动态等行程事实实时补齐。'}
+  };
+  var SEMANTICS='<h4>匹配语义（与研发约定一次，全池通用）</h4><ul>'+
+    '<li><b>书写语法</b>：条件表达式 变量=值 / 变量&gt;值，括号内中文说明；变量来自标签总线与行程事实（favor / weather / dept_inf / fields / transfer…）</li>'+
+    '<li><b>档内</b>：多条规则取「或」，命中任意一条即命中该档</li>'+
+    '<li><b>跨档</b>：同时命中按 不可推 &gt; 必推 &gt; 优先推 &gt; 可推 仲裁，不可推一票否决</li>'+
+    '<li><b>兜底</b>：全未命中 → 默认不推</li>'+
+    '<li><b>启停状态</b>：开启参与推荐；审核中 / 关闭不参与（硬过滤层执行）</li></ul>';
+
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function stBadge(v){
+    if(v==='开启'||v==='已上线')return '<span class="st st-on">'+esc(v)+'</span>';
+    if(v==='审核中')return '<span class="st st-mid">审核中</span>';
+    if(v==='关闭')return '<span class="st st-off">关闭</span>';
+    return esc(v);
+  }
+  function cellHTML(k,v){
+    if(v==null||v==='')return '';
+    if(k==='n')return '<span class="nm">'+esc(v)+'</span>';
+    if(k==='id'||k==='tagid'||k==='en')return '<span class="idv">'+esc(v)+'</span>';
+    if(k==='ext')return '<span class="extv">'+esc(v)+'</span>';
+    if(k==='st')return stBadge(v);
+    return esc(v);
+  }
+  function rowHTML(r,cols){
+    var h='<tr>';
+    cols.forEach(function(c){h+='<td>'+cellHTML(c.k,r[c.k])+'</td>';});
+    return h+'</tr>';
+  }
+  function maintHTML(p){
+    var d=POOLS[p];
+    var h='<h4>谁维护</h4><p><b>'+d.who+'</b>：收集物料、上下线管理、维护四档规则。改规则 = 改配置，引擎自动生效，<b>不占研发排期</b>。</p>';
+    h+='<h4>维护系统长这样（示意'+(p==='svc'?'，与你的说明书表一致：15 列 × 3 行':'，15 列骨架同服务池，选项按本池业务设计')+'，可点「＋ 新增」演示）</h4>';
+    h+='<div class="sys" data-pool="'+p+'"><div class="sysbar"><span class="sysname">'+d.sysname+'</span><button class="reset-btn" data-act="reset">重置示例</button><button class="add-btn" data-act="add">＋ 新增</button></div>';
+    h+='<div class="twrap"><table style="min-width:'+d.tw+'px;"><thead><tr>';
+    d.cols.forEach(function(c){h+='<th>'+c.l+'</th>';});
+    h+='</tr></thead><tbody class="systbody">';
+    d.rows.forEach(function(r){h+=rowHTML(r,d.cols);});
+    h+='</tbody></table></div>';
+    h+='<div class="addform"><div class="fgrid">';
+    d.cols.forEach(function(c){
+      if(c.k==='id'||c.k==='creator'||c.k==='editor')return;
+      h+='<div><label>'+c.l+'</label>';
+      if(d.selects&&d.selects[c.k]){
+        h+='<select data-f="'+c.k+'">'+d.selects[c.k].map(function(o){return '<option>'+o+'</option>';}).join('')+'</select>';
+      }else{
+        var ph=(c.k==='n')?d.ph:(c.k==='must'?'变量=值（中文说明）':c.k==='ext'?'{"source":"…"}':'');
+        h+='<input data-f="'+c.k+'" placeholder="'+ph+'">';
+      }
+      h+='</div>';
+    });
+    h+='</div><div class="fbtns"><button class="save-btn" data-act="save">保存到说明书</button><button class="cancel-btn" data-act="cancel">取消</button></div></div></div>';
+    h+=SEMANTICS;
+    h+='<div class="tip">'+d.tip+'</div>';
+    return h;
+  }
+  function couponDevHTML(p){
+    var d=POOLS[p];
+    var rows=d.devFields.map(function(f){
+      return '<tr><td class="nm">'+esc(f.l)+'</td><td><span class="idv">'+esc(f.k)+'</span></td><td>'+esc(f.d)+'</td><td>'+esc(f.ex)+'</td></tr>';
+    }).join('');
+    return '<h4>谁建设</h4><p><b>研发按产品逻辑一次性开发</b>：优惠池<b>没有独立的优惠券管理端</b>，不配置四档说明书；产品定清需要知道用户的哪些券信息，研发直接对接券中心 / 营销接口取数，关联加工后输出标准化因子，建成长期复用。</p>'+
+      '<h4>采集的券信息（用户维度全量）</h4>'+
+      '<table><thead><tr><th style="width:16%">字段</th><th style="width:16%">编码</th><th style="width:46%">含义</th><th style="width:22%">示例</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<h4>持有状态与发放来源（必须区分并输出）</h4><ul>'+
+      '<li><b>持有状态</b>：已持有＝券在用户账户内、尚未使用；待发放＝运营或业务方下发中、尚未到账，不按已持有处理</li>'+
+      '<li><b>发放来源</b>：运营活动定向 / 业务方下发 / 用户自主领取；来源随券一并记录，便于归因与后续差异化策略</li>'+
+      '<li>两类状态在关联层透传维护，<b>原样进因子输出</b>，不在采集层做筛选</li></ul>'+
+      '<div class="tip">与服务/业务池的区别：优惠池没有「产品维护说明书」这一环，字段口径由产品定义、研发接口实现；批次、名称、类型、金额等随接口实时同步，金额类字段交因子后 LLM 不可改写。</div>';
+  }
+  function goodsTagHTML(p){
+    var d=POOLS[p];
+    var head=d.cols.map(function(c){return '<th>'+c.l+'</th>';}).join('')+'<th style="width:12%">操作</th>';
+    var rows=d.rows.map(function(r){
+      var tds=d.cols.map(function(c){return '<td>'+cellHTML(c.k,r[c.k])+'</td>';}).join('');
+      var ops='<td class="goods-ops"><a class="bz-link">编辑审核</a>｜<a class="bz-link">计算人数</a>｜<a class="bz-link">更多▾</a></td>';
+      return '<tr>'+tds+ops+'</tr>';
+    }).join('');
+    return '<h4>谁维护</h4><p><b>'+d.who+'</b>：按标签后台格式维护商品标签与行为指标；<b>一行一个商品标签</b>，主键 product_id（酒店/度假/用车）/ codeid（机票）。</p>'+
+      '<h4>商品标签后台（示意，列结构同标签系统）</h4>'+
+      '<div class="sys"><div class="sysbar"><span class="sysname">'+d.sysname+'</span><button class="reset-btn" data-act="reset">重置示例</button></div>'+
+      '<div class="twrap"><table style="min-width:'+d.tw+'px;"><thead><tr>'+head+'</tr></thead><tbody class="systbody">'+rows+'</tbody></table></div></div>'+
+      '<div class="tip">访问次数＝商品被浏览次数，点击次数＝商品被点击次数；标签与指标由埋点 / 商品系统同步，下架、无库存等事实排除由引擎全局注入。</div>';
+  }
+  function tripHTML(p){
+    var d=POOLS[p];
+    var head=d.cols.map(function(c){return '<th>'+c.l+'</th>';}).join('')+'<th style="width:12%">操作</th>';
+    var rows=d.rows.map(function(r){
+      var tds=d.cols.map(function(c){
+        if(c.k==='attr'){
+          var cls=r.attr==='高价值'?'attr-high':r.attr==='中价值'?'attr-mid':'attr-base';
+          return '<td><span class="attr-tag '+cls+'">'+esc(r.attr)+'</span></td>';
+        }
+        return '<td>'+cellHTML(c.k,r[c.k])+'</td>';
+      }).join('');
+      var ops='<td class="goods-ops"><a class="bz-link">编辑</a>｜<a class="bz-link">更多▾</a></td>';
+      return '<tr>'+tds+ops+'</tr>';
+    }).join('');
+    return '<h4>谁维护</h4><p><b>'+d.who+'</b>：维护行程变量说明书，一行一个行程上下文变量；属性按 <b>高价值 / 中价值 / 基础信息</b> 分级，作为后续排序权重参考。</p>'+
+      '<h4>行程上下文说明书（示意，列结构同行程标签字典）</h4>'+
+      '<div class="sys"><div class="sysbar"><span class="sysname">'+d.sysname+'</span><button class="reset-btn" data-act="reset">重置示例</button></div>'+
+      '<div class="twrap"><table style="min-width:'+d.tw+'px;"><thead><tr>'+head+'</tr></thead><tbody class="systbody">'+rows+'</tbody></table></div></div>'+
+      '<div class="tip">行程英文名供接口 / 因子引用，中文名与说明供产品与运营理解；变量取值由订单、航班动态等行程事实在请求时实时补齐。</div>';
+  }
+  function assocHTML(p){
+    var d=POOLS[p];
+    return '<h4>谁建设</h4><p><b>研发一次性建设</b>：'+d.iface+' + 关联引擎，建成长期复用。</p>'+
+      '<h4>加工逻辑</h4><ul><li>入参 trip_id + user_id → 接口实时取用户相关清单（事实）</li>'+
+      (p==='coupon'?'<li><b>优惠池特有</b>：券中心返回用户券全量字段（批次/名称/类型/金额/门槛/有效期/预算），并标注<b>持有状态</b>（已持有 / 待发放）与<b>发放来源</b>（运营 / 业务方 / 自领）；无说明书 join，关联层只透传不筛选</li>':p==='trip'?'<li><b>行程池特有</b>：按行程说明书变量清单，从订单 / 航班动态 / 行程服务实时取行程事实，按属性分级（高价值 / 中价值 / 基础信息）标注；关联层只透传事实与分级，不做筛选</li>':'<li>拿物料id join 说明书四档规则（策略）→ 生成「行程-物料关联表」</li>')+
+      (p==='biz'?'<li><b>业务池特有</b>：按顺序+权重评估各业务场景条件 → 命中场景（功能）→ 按业务主键 join 服务说明书（领域/业务分类）→ 服务id，一次关联同时确定「推什么服务 + 推该业务的什么功能」</li>':'')+
+      (p==='goods'?'<li><b>商品池特有</b>：按品类走主键取数——酒店/度假/用车用 product_id，机票用 codeid；带出商品标签（标签ID/英文名/中文名）与行为指标（访问次数、点击次数），商品状态接口实时判可售 / 已购 / 库存</li>':'')+
+      '<li>关联表是<b>请求时实时生成的逻辑视图</b>，不是每日跑批的物化表</li><li>订单/航变/领券事件触发缓存失效；持有状态必须实时或短缓存</li>'+(p==='coupon'?'<li>券信息字段随接口实时同步，金额类字段不允许下游改写</li>':p==='trip'?'<li>行程事实随订单 / 航变事件刷新，变量取值不允许下游改写</li>':'<li>可享拆成「已持有 / 有资格」两个事实字段，关联层只透传不筛选</li>')+'</ul>'+
+      '<h4>关联表示例（行程 10001 · CA1234 · 距起飞 20h · 天气雨）</h4>'+d.assocExample+
+      '<div class="tip">'+(p==='coupon'?'券能不能推，由持有状态、预算/库存与不可推表达式判；批次、类型、金额、来源等事实随因子一并输出。':p==='trip'?'行程变量取值由行程事实实时补齐，属性分级用于排序权重参考；行程说明书只定义变量口径，不判定推不推。':'资格是系统算的，推法是说明书写死的，关联只是把两者 join 起来——推不推由四档条件表达式判。')+'</div>';
+  }
+  function factorHTML(p){
+    var d=POOLS[p];
+    return '<h4>谁建设</h4><p><b>研发一次性建设</b>：把关联结果翻译成推荐/运营平台可识别的标准化因子。</p>'+
+      '<h4>加工逻辑</h4><ul>'+
+      (p==='coupon'?'<li>券全量字段进因子：批次 / 优惠名称 / 券类型 / 金额 / 门槛 / 有效期 / 预算余量</li><li>持有状态（已持有 / 待发放）与发放来源（运营 / 业务方 / 自领）原样透传</li><li>规则条件数组 + 接口版本号：badcase 可按版本归因、可回滚</li>':(p==='goods'?'<li>因子主键随品类：product_id（酒店/度假/用车）/ codeid（机票）</li><li>商品标签（英文名/中文名）与行为指标（访问次数、点击次数）随因子带出</li><li>标签状态 + 说明书版本号：badcase 可按版本归因、可回滚</li>':(p==='trip'?'<li>行程变量（英文名 / 中文名 / 取值）随因子带出，属性分级（高价值 / 中价值 / 基础信息）原样标注</li><li>行程事实取值不携带规则判定，只做事实透传</li><li>行程上下文说明书版本号：badcase 可按版本归因、可回滚</li>':'<li>四档条件表达式原样进因子，变量取值由行程事实与用户事实补齐</li><li>每档是规则数组，空档给空数组</li><li>携带启停状态 + 说明书版本号：badcase 可按版本归因、可回滚</li><li>扩展字段（source/amount 等）透传给下游</li>')))+'</ul>'+
+      '<h4>因子示例</h4><pre>'+esc(d.factor)+'</pre>'+
+      '<div class="tip">因子是池子对下游的唯一交付物：事实 + 规则 + 版本。平台拿到即可程序化匹配。</div>';
+  }
+
+  var D={
+    'n-scene':{t:'🧭 场景识别模块（理解层）',h:
+      '<h4>责任分工</h4><ul><li><b>推荐产品</b>：定义全团队统一的场景标签体系（行程阶段 × 出行性质 × 机场空间场景），口径唯一</li><li><b>研发</b>：建设识别服务，输入订单、航班动态、时间、位置、入口页面</li></ul>'+
+      '<h4>加工逻辑</h4><ul><li>行程阶段：行前规划 / 临出行 / 行中 / 行后</li><li>出行性质：商务 / 亲子 / 度假 / 携老…</li><li>空间场景：出发 / 到达 / 中转流程（值机、候机、安检…）</li><li>冷启动：无行程新用户 → 走各池默认兜底策略</li></ul>'+
+      '<h4>输出示例</h4><pre>{"行程id":"10001","场景":["DEP_WAIT"],"阶段":"临出行","dept_inf":20,"weather":"雨","transfer":0}</pre>'+
+      '<div class="tip">场景标签是全系统的地基，六个池的说明书都引用同一套变量，不允许各池自造词。</div>'},
+    'n-profile':{t:'👤 用户画像（理解层）',h:
+      '<h4>责任分工</h4><ul><li><b>算法</b>：画像建模与标签生产</li><li><b>数据产品</b>：标签口径与更新频率</li></ul>'+
+      '<h4>加工逻辑</h4><ul><li>偏好 favor：insure_delay（航延偏好）/ car_coupon（送机偏好）/ food（美食兴趣）…</li><li>已购 fields：insure_delay / car / member_day…（不可推判断依据）</li><li>身份特征：会员等级 level、消费层级、高频航线</li></ul>'+
+      '<h4>输出示例</h4><pre>{"用户id":"88888","favor":["insure_delay"],"fields":[],"level":"gold"}</pre>'+
+      '<div class="tip">边界约定：池子因子只带规则里的变量条件；用户实际取值由下游拿用户id查画像补齐。</div>'},
+    'n-filter':{t:'STEP 1 · 硬规则过滤（研发）',h:
+      '<h4>谁建设</h4><ul><li><b>研发</b>：确定性代码规则，不用模型，保证可预期</li></ul>'+
+      '<h4>过滤项</h4><ul><li>启停状态：审核中 / 关闭的服务不参与</li><li>不可推档表达式：fields=已购 / transfer=0 / budget=0 等，一票否决</li><li>疲劳度：每行程曝光上限、领取后停推（全局策略）</li><li>互斥与合规红线：医疗类不承诺疗效、优惠金额不许改写</li></ul>'+
+      '<div class="tip">这一层出事故就是资损（推错价格、推给无资格用户），所以必须代码确定性执行，不交给模型。</div>'},
+    'n-rank':{t:'STEP 2 · 排序选品（算法）',h:
+      '<h4>谁建设</h4><ul><li><b>算法</b>：排序模型 + 仲裁逻辑</li></ul>'+
+      '<h4>加工逻辑</h4><ul><li>打分 = 场景匹配度 + 用户偏好 + 转化预估</li><li>档位加权：必推保底位、优先推加权，但必推有配额（每池 ≤2，防优先级通胀）</li><li>跨池仲裁：场景相关度 &gt; 业务优先级 &gt; 转化预估</li><li>跨池打散：一屏不能全是优惠券，选 Top N</li></ul>'+
+      '<div class="tip">输入：六池因子 + 标签总线（场景×画像）。回流数据持续训练这个模型。</div>'},
+    'n-llm':{t:'STEP 3 · LLM 文案组装（算法+产品）',h:
+      '<h4>谁建设</h4><ul><li><b>算法</b>：生成链路与事实校验</li><li><b>各池产品/运营</b>：提供文案素材（核心卖点、事实要点、禁说清单）</li></ul>'+
+      '<h4>加工逻辑</h4><ul><li>输入：选定物料事实 + 场景标签 + 人群标签</li><li>同一张送机券：价格敏感 →「特惠送机立减30」；商务赶时间 →「落地即走，不耽误事」</li><li>事实校验：价格 / 权益 / 有效期与接口一致才放行</li><li>生成失败或校验不过 → 降级标准文案，保证有内容可出</li></ul>'+
+      '<div class="tip">这是"让用户觉得懂他"的关键一步，也是唯一允许模型发挥的一步——发挥范围被事实校验框死。</div>'},
+    'n-output':{t:'📱 千人千面推荐卡片（输出）',h:
+      '<h4>效果示例（同一物料，不同表达）</h4><table><tr><th>用户</th><th>物料</th><th>文案</th></tr><tr><td>航延偏好 · 明日有雨</td><td>单次航延险</td><td>明天有雨，航班延误自动赔，不用盯屏幕</td></tr><tr><td>送机偏好 · 价格敏感</td><td>特惠送机</td><td>特惠送机立减30，比打车划算</td></tr><tr><td>中转大于6小时</td><td>中转-免费住宿</td><td>中转时间长，免费住宿睡一觉再走</td></tr></table>'+
+      '<h4>运营职责</h4><ul><li>盯坑位点击率、转化率、负反馈率</li><li>badcase 反馈：按因子版本号定位是哪版规则推的</li></ul>'},
+    'n-feedback':{t:'↺ 效果回流闭环',h:
+      '<h4>谁负责</h4><ul><li><b>运营 + 数据</b>：分池归因曝光/点击/转化</li><li><b>算法</b>：转化数据训练排序模型</li></ul>'+
+      '<h4>三条回流线</h4><ul><li>→ 供给层：各池负责人按数据迭代物料与四档规则（修改内容列留痕）</li><li>→ 决策层：排序模型持续训练</li><li>→ 理解层：行为数据修正场景标签与画像</li></ul>'+
+      '<div class="tip">没有回流，说明书写完第一版就死了；有了回流，系统越用越懂用户。这是向负责人要埋点与数据资源的核心理由。</div>'},
+    'bus':{t:'统一标签总线',h:
+      '<h4>是什么</h4><ul><li>场景识别 + 用户画像的输出汇成一条「标签总线」，全系统共用</li><li>六个池的说明书引用同一套变量（favor / weather / dept_inf / fields / transfer…）；决策层拿同一套变量做匹配</li></ul>'+
+      '<h4>为什么重要</h4><ul><li>变量口径不统一，各池规则各写各的，模型无法对齐——这是千人千面的地基</li><li>变量体系由推荐产品统一治理，新增变量走评审，不允许池子私造</li></ul>'}
+  };
+  var overview={t:'系统总览 · 给三位负责人',h:
+    '<h4>一句话</h4><p>场景+画像做输入，6 个内容池带四档规则做供给，研发把「资格事实 × 产品规则」加工成标准化因子，决策层三段式输出千人千面卡片，效果数据回流各池迭代。</p>'+
+    '<h4>分工总表</h4><table><tr><th>角色</th><th>负责</th><th>不负责</th></tr><tr><td>产品（各池）</td><td>物料收集、启停状态、四档规则说明书（15列）、扩展字段、文案素材与禁说清单</td><td>可享清单计算、画像存储、价格库存事实</td></tr><tr><td>研发</td><td>一次性建设：资格接口、关联引擎、因子工厂、硬规则过滤、标签总线</td><td>日常规则变更（改配置即生效，不排期）</td></tr><tr><td>算法</td><td>画像建模、排序模型、LLM 生成与事实校验</td><td>业务规则拍板</td></tr><tr><td>运营</td><td>坑位效果、badcase 反馈、回流数据驱动各池迭代</td><td>—</td></tr></table>'+
+    '<h4>三个关键机制</h4><ul><li><b>事实与策略分离</b>：能用（资格接口，实时）≠ 要推（四档条件表达式，产品配置）</li><li><b>配置驱动</b>：说明书是引擎读取的配置源，不是需求文档；改规则不占研发排期</li><li><b>三段式决策</b>：过滤（代码）→ 选品（排序模型）→ 组装（LLM），各段独立归因</li></ul>'+
+    '<h4>落地节奏</h4><ul><li>一期：服务池打样（3 条示例规则对齐语法与语义）→ 全量服务接入</li><li>二期：其余 4 池接入（业务池用场景配置表：业务主键 join 服务说明书；其余池 15 列骨架，选项按各池业务设计）</li><li>三期：排序模型与 LLM 文案全量，回流闭环跑通</li></ul>'+
+    '<div class="tip">点击任意内容池：画布展开该池加工链路，右侧弹出「维护系统示意（可演示新增）/ 研发资格关联 / 因子加工」三页签。右上角「▶ 演示」可看行程 10001 走完全链路。</div>'};
+
+  var CHAIN_DEF={
+    svc:{c1:['① 服务说明书 · 四档规则','必推/优先/可推/不可推，每格=条件表达式；产品维护，改规则不排期','产品'],
+         c2:['② 资格接口 + 行程关联','trip_id 实时算可享清单，join 说明书生成关联表（逻辑视图）','研发'],
+         c3:['③ 服务因子工厂','条件表达式 + 已持有/有资格 + 启停/版本 → 平台可识别因子','研发']},
+    biz:{c1:['① 业务说明书 · 场景配置','每业务一套：场景 × 条件 × 顺序 × 权重；业务主键 join 服务说明书','产品,运营'],
+         c2:['② 场景命中 + 服务 join','按顺序/权重评估场景条件，业务主键 join 服务说明书 → 服务 + 功能','研发'],
+         c3:['③ 业务因子工厂','服务id + 业务id + 命中场景 + 权重/顺序 → 因子','研发']},
+    coupon:{c1:['① 券信息采集（无管理端）','研发对接券中心：批次/名称/类型/金额 + 持有状态/发放来源','研发'],
+         c2:['② 券资格/预算接口 + 关联','券中心实时判持有状态、发放来源与预算余量','研发'],
+         c3:['③ 优惠因子工厂','券全量字段 + 持有/来源 + 规则/版本 → 因子','研发']},
+    goods:{c1:['① 商品标签后台','一行一商品标签：product_id / codeid + 标签 + 访问/点击指标','产品'],
+         c2:['② 商品状态接口 + 关联','品类交易系统实时判可售/已购','研发'],
+         c3:['③ 商品因子工厂','商品标签 + 访问/点击指标 + 状态/版本 → 因子','研发']},
+    content:{c1:['① 内容说明书 · 四档规则','目的地 × 行程阶段 × 兴趣标签，同骨架语法','运营'],
+         c2:['② 内容标签接口 + 关联','内容中心实时判有效性/已读','研发'],
+         c3:['③ 内容因子工厂','内容标签 + 四档规则 + 启停/版本','研发']},
+    trip:{c1:['① 行程上下文说明书','行程变量字典：英文名/中文名/说明/价值分级','产品'],
+         c2:['② 行程事实接口 + 关联','订单/航班动态实时取行程事实，按属性分级标注','研发'],
+         c3:['③ 行程因子工厂','行程变量 + 取值 + 属性分级 → 因子','研发']}
+  };
+  var ROW_Y={svc:500,biz:660,coupon:820,goods:980,content:1140,trip:1300};
+  var CHAIN_X={c1:500,c2:830,c3:1160};
+  POOL_IDS.forEach(function(p){
+    ['c1','c2','c3'].forEach(function(c){
+      var def=CHAIN_DEF[p][c];
+      var el=document.createElement('div');
+      el.className='node c-eng';el.id='n-'+p+'-'+c;
+      el.dataset.roles=def[2];el.dataset.pool=p;el.dataset.tab=(c==='c1'?0:c==='c2'?1:2);
+      el.style.cssText='left:'+CHAIN_X[c]+'px;top:'+ROW_Y[p]+'px;display:none;';
+      el.innerHTML='<b>'+def[0]+'</b><p>'+def[1]+'</p><div class="roles">'+def[2].split(',').map(function(r){return '<span class="rb">'+r+'</span>';}).join('')+'</div>';
+      chainsBox.appendChild(el);
+    });
+  });
+
+  function rect(id){var el=document.getElementById(id);return {x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight};}
+  function pt(id,side,f){var r=rect(id);f=(f==null?0.5:f);
+    if(side==='r')return[r.x+r.w,r.y+r.h*f];
+    if(side==='l')return[r.x,r.y+r.h*f];
+    if(side==='t')return[r.x+r.w*f,r.y];
+    return[r.x+r.w*f,r.y+r.h];}
+  function curve(a,b){var dx=Math.max(40,Math.abs(b[0]-a[0])*0.45);
+    return 'M'+a[0]+','+a[1]+' C'+(a[0]+dx)+','+a[1]+' '+(b[0]-dx)+','+b[1]+' '+b[0]+','+b[1];}
+  function vcurve(a,b){var dy=Math.max(30,Math.abs(b[1]-a[1])*0.45);
+    return 'M'+a[0]+','+a[1]+' C'+a[0]+','+(a[1]+dy)+' '+b[0]+','+(b[1]-dy)+' '+b[0]+','+b[1];}
+  function poly(pts,r){r=r||16;var d='M'+pts[0][0]+','+pts[0][1];
+    for(var i=1;i<pts.length-1;i++){var p=pts[i],a=pts[i-1],b=pts[i+1];
+      var v1=[p[0]-a[0],p[1]-a[1]],v2=[b[0]-p[0],b[1]-p[1]],
+          l1=Math.hypot(v1[0],v1[1]),l2=Math.hypot(v2[0],v2[1]),rr=Math.min(r,l1/2,l2/2);
+      var p1=[p[0]-v1[0]/l1*rr,p[1]-v1[1]/l1*rr],p2=[p[0]+v2[0]/l2*rr,p[1]+v2[1]/l2*rr];
+      d+=' L'+p1[0]+','+p1[1]+' Q'+p[0]+','+p[1]+' '+p2[0]+','+p2[1];}
+    var last=pts[pts.length-1];d+=' L'+last[0]+','+last[1];return d;}
+
+  var FILTER_F={svc:0.2,biz:0.35,coupon:0.5,goods:0.65,content:0.8,trip:0.95};
+  var edges=[
+    {id:'e-scene-bus',d:function(){return curve(pt('n-scene','r'),[380,rect('n-scene').y+rect('n-scene').h/2]);}},
+    {id:'e-profile-bus',d:function(){return curve(pt('n-profile','r'),[380,rect('n-profile').y+rect('n-profile').h/2]);}},
+    {id:'e-filter-rank',d:function(){return curve(pt('n-filter','r'),pt('n-rank','l'));}},
+    {id:'e-rank-llm',d:function(){return curve(pt('n-rank','r'),pt('n-llm','l'));}},
+    {id:'e-llm-output',d:function(){return vcurve(pt('n-llm','b'),pt('n-output','t'));}},
+    {id:'e-bus-rank',d:function(){return poly([[389,110],[389,42],[1980,42],[1980,620]]);}},
+    {id:'e-bus-llm',d:function(){return poly([[389,110],[389,18],[2280,18],[2280,620]]);}},
+    {id:'e-output-feedback',d:function(){return curve(pt('n-output','l'),pt('n-feedback','r'));}},
+    {id:'e-fb-supply',dash:1,d:function(){return poly([[1560,1250],[420,1345],[185,1345],[185,1272]]);}},
+    {id:'e-fb-rank',dash:1,d:function(){return poly([[1700,1180],[1700,1000],[1980,1000],[1980,736]]);}},
+    {id:'e-fb-understand',dash:1,d:function(){return poly([[1560,1265],[30,1365],[30,235],[40,235]]);}}
+  ];
+  POOL_IDS.forEach(function(p){
+    edges.push({id:'e-bus-'+p,d:function(){return curve([380,ROW_Y[p]+50],pt('n-'+p,'r'));}});
+    edges.push({id:'e-'+p+'-filter',direct:p,d:function(){return curve(pt('n-'+p,'r'),pt('n-filter','l',FILTER_F[p]));}});
+    edges.push({id:'e-'+p+'-c1',chain:p,d:function(){return curve(pt('n-'+p,'r'),pt('n-'+p+'-c1','l'));}});
+    edges.push({id:'e-'+p+'-c1c2',chain:p,d:function(){return curve(pt('n-'+p+'-c1','r'),pt('n-'+p+'-c2','l'));}});
+    edges.push({id:'e-'+p+'-c2c3',chain:p,d:function(){return curve(pt('n-'+p+'-c2','r'),pt('n-'+p+'-c3','l'));}});
+    edges.push({id:'e-'+p+'-c3filter',chain:p,d:function(){return curve(pt('n-'+p+'-c3','r'),pt('n-filter','l',FILTER_F[p]));}});
+  });
+  var edgeEls={};
+  POOL_IDS.forEach(function(p){['c1','c2','c3'].forEach(function(c){document.getElementById('n-'+p+'-'+c).style.display='block';});});
+  edges.forEach(function(e){
+    var p=document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d',e.d());p.setAttribute('fill','none');p.setAttribute('stroke','#94a3b8');
+    p.setAttribute('stroke-width','1.8');
+    if(e.dash)p.setAttribute('stroke-dasharray','6 5');
+    p.setAttribute('marker-end','url(#arr)');p.setAttribute('opacity','0.85');
+    edgeg.appendChild(p);edgeEls[e.id]=p;
+  });
+  function updatePoolEdges(p){
+    edgeEls['e-'+p+'-filter'].style.display=expanded[p]?'none':'';
+    ['c1','c1c2','c2c3','c3filter'].forEach(function(s){edgeEls['e-'+p+'-'+s].style.display=expanded[p]?'':'none';});
+  }
+  function setExpand(p,on){
+    expanded[p]=on;
+    ['c1','c2','c3'].forEach(function(c){document.getElementById('n-'+p+'-'+c).style.display=on?'block':'none';});
+    updatePoolEdges(p);
+    var hint=document.querySelector('#n-'+p+' .xhint');
+    if(hint)hint.textContent=on?'⊖ 收起加工链路':'⊕ 展开加工链路 · 看说明书';
+  }
+  POOL_IDS.forEach(function(p){setExpand(p,false);});
+
+  /* ===== 业务池场景配置（照录「业务信息池-场景配置表」） ===== */
+  var BIZ=[
+    {id:'member',name:'会员权益',links:[],items:[
+      {name:'续费',cond:'interv<30',weight:'高'},
+      {name:'行程容量不足',cond:'trip_num>30',weight:'高'},
+      {name:'返礼金',cond:'profit>0',weight:'中'},
+      {name:'非会员',cond:'ismember<>1',weight:'低'}
+    ]},
+    {id:'car',name:'接送机',links:['5678'],items:[
+      {name:'接送机老用户',cond:'',weight:'高'},
+      {name:'早班机',cond:'',weight:'中'},
+      {name:'可定接机',cond:'',weight:'低'}
+    ]},
+    {id:'ins',name:'保险',links:['1234'],items:[
+      {name:'恶劣天气',cond:'',weight:'高'},
+      {name:'历史延误率高',cond:'',weight:'中'},
+      {name:'可定保险',cond:'',weight:'低'}
+    ]}
+  ];
+  var bizCur=null,bizNew=false,bizNewErr='',bizPending={};
+  function svcName(id){var n='';POOLS.svc.rows.forEach(function(r){if(r.id===id)n=r.n;});return n||'（服务说明书未登记）';}
+  function bizLinksCell(b){
+    if(!b.links||!b.links.length)return '<span class="bz-empty">未关联</span>';
+    return b.links.map(function(id){return '<span class="bz-chip">'+esc(id)+' '+esc(svcName(id))+'</span>';}).join('');
+  }
+  function bizScenes(b,w){return b.items.filter(function(i){return i.weight===w;}).map(function(i){return i.name;});}
+  function bizCell(arr){return arr.length?arr.map(esc).join('；'):'<span class="bz-empty">—</span>';}
+  function bizHomeHTML(){
+    var rows=BIZ.map(function(b){
+      return '<tr><td class="bz-name">'+esc(b.name)+'</td><td class="bz-scenes">'+bizCell(bizScenes(b,'高'))+'</td><td class="bz-scenes">'+bizCell(bizScenes(b,'中'))+'</td><td class="bz-scenes">'+bizCell(bizScenes(b,'低'))+'</td><td>'+bizLinksCell(b)+'</td><td><a class="bz-link" data-biz="'+b.id+'">查看</a></td></tr>';
+    }).join('');
+    var form=bizNew?'<div class="bz-newform"><div class="frow"><label>业务id（主键）</label><input id="bizNewId" placeholder="如 lounge"><label>业务名称</label><input id="bizNewName" placeholder="如 休息室"></div><div class="frow"><button class="btn sm" data-act="bizcreate">确认新建</button><button class="btn sm ghost" data-act="bizcancel">取消</button>'+(bizNewErr?'<span class="err">'+esc(bizNewErr)+'</span>':'')+'</div></div>':'';
+    return '<h4>谁维护</h4><p><b>业务产品 + 业务运营</b>：每个业务各有一套场景逻辑；点击「查看」调整场景与顺序、关联服务id；「新建」登记新业务。改配置即生效，不占研发排期。</p>'+
+      '<h4>业务说明书长这样（与你的场景配置表一致，可点「查看」演示）</h4>'+form+
+      '<div class="sys"><div class="sysbar"><span class="sysname">业务信息池 · 场景配置</span><button class="btn sm" data-act="biznew">＋ 新建</button></div><div class="twrap"><table style="min-width:760px;"><thead><tr><th style="width:13%">业务</th><th style="width:22%">高</th><th style="width:17%">中</th><th style="width:13%">低</th><th style="width:25%">关联服务</th><th style="width:10%">操作</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+
+      '<div class="tip">业务主键（member / car / ins）join 服务说明书的领域/业务分类：既知道推什么服务，又知道推该业务的什么功能。权重高/中/低进排序加权，顺序决定同权重内展示先后。</div>';
+  }
+  function bizDetailHTML(){
+    var b=null;BIZ.forEach(function(x){if(x.id===bizCur)b=x;});
+    if(!b){bizCur=null;return bizHomeHTML();}
+    var rows=b.items.map(function(it,idx){
+      var w=(bizPending[idx]!==undefined)?bizPending[idx]:it.weight;
+      var opts=['高','中','低'].map(function(x){return '<option '+(x===w?'selected':'')+'>'+x+'</option>';}).join('');
+      return '<tr><td><input type="text" data-f="name" data-idx="'+idx+'" value="'+esc(it.name)+'"></td>'+
+        '<td><input class="cond" type="text" data-f="cond" data-idx="'+idx+'" placeholder="待配置" value="'+esc(it.cond)+'"></td>'+
+        '<td class="bz-order">'+(idx+1)+'</td>'+
+        '<td><select data-f="weight" data-idx="'+idx+'">'+opts+'</select></td>'+
+        '<td class="bz-ops"><button data-act="up" data-idx="'+idx+'" '+(idx===0?'disabled':'')+' title="上移">↑</button><button data-act="down" data-idx="'+idx+'" '+(idx===b.items.length-1?'disabled':'')+' title="下移">↓</button></td></tr>';
+    }).join('');
+    var np=Object.keys(bizPending).length;
+    var wbar='<div class="bz-bar">'+(np?'<button class="btn sm" data-act="wconfirm">权重改变确认（'+np+' 项）</button><span class="note">确认后同步首页高/中/低列</span>':'<span class="note">权重调整需点「权重改变确认」后生效</span>')+'</div>';
+    var chips=(b.links&&b.links.length)?b.links.map(function(id){return '<span class="bz-chip">'+esc(id)+' '+esc(svcName(id))+'</span>';}).join(''):'<span class="bz-empty">未关联</span>';
+    var opts=POOLS.svc.rows.map(function(r){return '<option value="'+esc(r.id)+'">'+esc(r.id)+' '+esc(r.n)+'</option>';}).join('');
+    var assoc='<div class="bz-assoc"><h5>服务关联 · 该业务能用到哪些服务上</h5><div>'+chips+'</div><div class="bz-bar"><select id="bizSvcSel">'+opts+'</select><button class="btn sm" data-act="bind">服务绑定确认</button><span class="note">选项来自服务说明书（服务id）；绑定后首页与本页同时显示</span></div></div>';
+    return '<div class="bz-head"><button class="bz-back" id="backBtn">← 返回</button><div class="bz-title">'+esc(b.name)+'</div></div>'+
+      '<div class="sys"><div class="twrap"><table class="bz-table" style="min-width:640px;"><thead><tr><th style="width:30%">场景名称</th><th style="width:32%">条件</th><th style="width:12%">顺序</th><th style="width:16%">权重</th><th style="width:10%">操作</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'+wbar+assoc+
+      '<div class="tip">条件为条件表达式（如 interv&lt;30），变量来自标签总线与行程事实；接送机/保险的条件待配置。研发按顺序+权重评估命中场景，再按业务主键 join 服务说明书得到服务id。</div>';
+  }
+  function bizMaintHTML(){return bizCur?bizDetailHTML():bizHomeHTML();}
+
+  var curPool=null,curTab=0;
+  function sizeDrawer(){drawer.style.height=window.innerHeight+'px';}
+  sizeDrawer();window.addEventListener('resize',sizeDrawer);
+  function renderTab(){
+    if(!curPool)return;
+    try{
+      dbody.innerHTML=(curTab===0?(curPool==='biz'?bizMaintHTML():curPool==='coupon'?couponDevHTML(curPool):curPool==='goods'?goodsTagHTML(curPool):curPool==='trip'?tripHTML(curPool):maintHTML(curPool)):curTab===1?assocHTML(curPool):factorHTML(curPool));
+    }catch(err){
+      var d=POOLS[curPool];
+      dbody.innerHTML='<h4>'+d.name+' · 内容加载兜底</h4><p>维护人：'+d.who+'；资格接口：'+d.iface+'。</p><pre>'+esc(JSON.stringify(d.rows,null,1))+'</pre><p>（富文本渲染异常，已降级为纯文本，错误：'+esc(err.message)+'）</p>';
+    }
+    dbody.scrollTop=0;
+    dtabs.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',+b.dataset.tab===curTab);});
+  }
+  function openPool(p,tab){
+    curPool=p;curTab=(tab==null?0:tab);bizCur=null;bizNew=false;bizNewErr='';bizPending={};
+    dtitle.textContent=POOLS[p].name+' · '+(p==='coupon'?'采集与加工链路':'说明书与加工链路');
+    var tab0=document.getElementById('tab0btn');
+    if(tab0)tab0.textContent=(p==='coupon')?'① 研发 · 券信息采集':(p==='goods')?'① 商品标签后台':'① 维护 · 说明书系统';
+    dtabs.classList.add('on');renderTab();
+    drawer.classList.add('open');markSel('n-'+p);
+  }
+  function openDrawer(key){
+    var d=(key==='overview')?overview:D[key];if(!d)return;
+    curPool=null;dtabs.classList.remove('on');
+    dtitle.textContent=d.t;dbody.innerHTML=d.h;dbody.scrollTop=0;
+    drawer.classList.add('open');markSel(key);
+  }
+  function markSel(id){
+    document.querySelectorAll('.node.sel').forEach(function(n){n.classList.remove('sel');});
+    var el=document.getElementById(id);if(el&&el.classList.contains('node'))el.classList.add('sel');
+  }
+  document.getElementById('dclose').addEventListener('click',closeDrawer);
+  document.getElementById('btn-overview').addEventListener('click',function(){openDrawer('overview');});
+  document.getElementById('buslab').addEventListener('click',function(){openDrawer('bus');});
+  dtabs.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b||!curPool)return;curTab=+b.dataset.tab;renderTab();});
+  document.querySelectorAll('.node').forEach(function(n){
+    n.addEventListener('click',function(ev){
+      ev.stopPropagation();if(dragMoved)return;
+      if(n.dataset.pool){openPool(n.dataset.pool,+n.dataset.tab);return;}
+      var p=n.id.replace('n-','');
+      if(POOL_IDS.indexOf(p)>=0){setExpand(p,!expanded[p]);openPool(p,0);return;}
+      openDrawer(n.id);
+    });
+  });
+
+  function toast(msg){dtoasts.textContent=msg;dtoasts.classList.add('on');setTimeout(function(){dtoasts.classList.remove('on');},2200);}
+  dbody.addEventListener('click',function(ev){
+    if(curPool==='biz'&&curTab===0){
+      var vl=ev.target.closest('[data-biz]');
+      if(vl){bizCur=vl.dataset.biz;bizPending={};renderTab();return;}
+      if(ev.target.closest('#backBtn')){bizCur=null;bizPending={};renderTab();return;}
+      var nb=ev.target.closest('[data-act="biznew"],[data-act="bizcreate"],[data-act="bizcancel"],[data-act="bind"],[data-act="wconfirm"]');
+      if(nb){
+        var act=nb.dataset.act;
+        if(act==='biznew'){bizNew=true;bizNewErr='';renderTab();return;}
+        if(act==='bizcancel'){bizNew=false;bizNewErr='';renderTab();return;}
+        if(act==='bizcreate'){
+          var id=(document.getElementById('bizNewId').value||'').trim();
+          var nm=(document.getElementById('bizNewName').value||'').trim();
+          var dup=false;BIZ.forEach(function(x){if(x.id===id)dup=true;});
+          if(!id||!nm){bizNewErr='业务id与业务名称不能为空';renderTab();return;}
+          if(dup){bizNewErr='业务id已存在：'+id;renderTab();return;}
+          BIZ.push({id:id,name:nm,links:[],items:[]});bizNew=false;bizNewErr='';renderTab();return;
+        }
+        if(act==='bind'){
+          var b2=null;BIZ.forEach(function(x){if(x.id===bizCur)b2=x;});
+          var sel=document.getElementById('bizSvcSel');
+          if(b2&&sel&&sel.value&&b2.links.indexOf(sel.value)<0)b2.links.push(sel.value);
+          renderTab();return;
+        }
+        if(act==='wconfirm'){
+          var b3=null;BIZ.forEach(function(x){if(x.id===bizCur)b3=x;});
+          if(b3)Object.keys(bizPending).forEach(function(k){if(b3.items[+k])b3.items[+k].weight=bizPending[k];});
+          bizPending={};renderTab();return;
+        }
+      }
+      var ob=ev.target.closest('[data-act="up"],[data-act="down"]');
+      if(ob){
+        var b=null;BIZ.forEach(function(x){if(x.id===bizCur)b=x;});
+        if(b){var i=+ob.dataset.idx;
+          if(ob.dataset.act==='up'&&i>0){var t=b.items[i-1];b.items[i-1]=b.items[i];b.items[i]=t;}
+          if(ob.dataset.act==='down'&&i<b.items.length-1){var t2=b.items[i+1];b.items[i+1]=b.items[i];b.items[i]=t2;}
+          renderTab();}
+        return;
+      }
+    }
+    var b=ev.target.closest('[data-act]');if(!b||!curPool)return;
+    var sys=b.closest('.sys');if(!sys)return;
+    var form=sys.querySelector('.addform'),tbody=sys.querySelector('.systbody'),act=b.dataset.act;
+    if(act==='add'){form.classList.add('on');var f=form.querySelector('[data-f="n"]');if(f)f.focus();}
+    else if(act==='cancel'){form.classList.remove('on');}
+    else if(act==='reset'){renderTab();toast('已重置为示例数据');}
+    else if(act==='save'){
+      var d=POOLS[curPool],r={};
+      form.querySelectorAll('[data-f]').forEach(function(i){r[i.dataset.f]=i.value.trim();});
+      if(!r.n){toast('请先填写名称');return;}
+      r.id=String(Math.floor(Math.random()*9000)+1000);
+      r.creator='演示用户';r.editor='演示用户';
+      if(!r.chg)r.chg='新建';
+      if(!r.st)r.st='审核中';
+      var tr=document.createElement('tr');tr.className='newrow';tr.innerHTML=rowHTML(r,d.cols);
+      tbody.appendChild(tr);form.classList.remove('on');
+      form.querySelectorAll('input').forEach(function(i){i.value='';});
+      toast('「'+r.n+'」已加入说明书（演示数据，不落库）');
+      tr.scrollIntoView({block:'nearest',behavior:'smooth'});
+    }
+  });
+
+  dbody.addEventListener('change',function(ev){
+    if(curPool!=='biz'||curTab!==0||!bizCur)return;
+    var el=ev.target;if(!el.dataset||!el.dataset.f)return;
+    var b=null;BIZ.forEach(function(x){if(x.id===bizCur)b=x;});
+    if(!b)return;
+    var i=+el.dataset.idx;if(!b.items[i])return;
+    if(el.dataset.f==='weight'){bizPending[i]=el.value;renderTab();}
+    else{b.items[i][el.dataset.f]=el.value.trim();}
+  });
+
+  document.getElementById('rolechips').addEventListener('click',function(ev){
+    var b=ev.target.closest('.role-chip');if(!b)return;
+    document.querySelectorAll('.role-chip').forEach(function(c){c.classList.remove('on');});b.classList.add('on');
+    var r=b.dataset.role;
+    document.querySelectorAll('.node').forEach(function(n){
+      var hit=(r==='all')||(n.dataset.roles||'').split(',').indexOf(r)>=0;
+      n.classList.toggle('dim',!hit);
+    });
+  });
+
+  var dragging=false,dragMoved=false,start=null;
+  viewport.addEventListener('pointerdown',function(ev){
+    if(ev.target.closest&&ev.target.closest('.node,#buslab'))return;
+    dragging=true;dragMoved=false;start={x:ev.clientX,y:ev.clientY,px:pan.x,py:pan.y};
+    viewport.classList.add('dragging');viewport.setPointerCapture(ev.pointerId);
+  });
+  viewport.addEventListener('pointermove',function(ev){
+    if(!dragging)return;
+    var dx=ev.clientX-start.x,dy=ev.clientY-start.y;
+    if(Math.abs(dx)+Math.abs(dy)>5)dragMoved=true;
+    pan.x=start.px+dx;pan.y=start.py+dy;apply();
+  });
+  viewport.addEventListener('pointerup',function(){dragging=false;viewport.classList.remove('dragging');setTimeout(function(){dragMoved=false;},0);});
+  viewport.addEventListener('wheel',function(ev){
+    ev.preventDefault();
+    var r=viewport.getBoundingClientRect(),mx=ev.clientX-r.left,my=ev.clientY-r.top;
+    var ns=Math.min(2.5,Math.max(0.2,scale*Math.exp(-ev.deltaY*0.0012)));
+    pan.x=mx-(mx-pan.x)*ns/scale;pan.y=my-(my-pan.y)*ns/scale;scale=ns;apply();
+  },{passive:false});
+  function zoomBy(f){var vw=viewport.clientWidth,vh=viewport.clientHeight,ns=Math.min(2.5,Math.max(0.2,scale*f));
+    pan.x=vw/2-(vw/2-pan.x)*ns/scale;pan.y=vh/2-(vh/2-pan.y)*ns/scale;scale=ns;apply();}
+  document.getElementById('zin').addEventListener('click',function(){zoomBy(1.25);});
+  document.getElementById('zout').addEventListener('click',function(){zoomBy(0.8);});
+  document.getElementById('zfit').addEventListener('click',fit);
+
+  var steps=[
+    {t:'请求进入 · 理解层识别',x:'行程 10001：CA1234 北京首都→上海虹桥，明早 08:00 起飞，距起飞 20 小时（dept_inf=20），目的地天气雨，非中转（transfer=0）。画像：favor=insure_delay（航延偏好），fields 为空（未买过航延险）。',n:['n-scene','n-profile'],e:['e-scene-bus','e-profile-bus']},
+    {t:'标签总线分发',x:'场景变量 + 画像变量经统一总线下发六个池。全系统共用一套变量口径，这是各池规则能对齐的前提。',n:['n-svc','n-biz','n-coupon','n-goods','n-content','n-trip'],e:['e-bus-svc','e-bus-biz','e-bus-coupon','e-bus-goods','e-bus-content','e-bus-trip']},
+    {t:'六池召回候选',x:'服务池资格接口返回：单次航延险、特惠送机（中转-免费住宿因非中转无资格）；业务池按场景配置命中：保险·恶劣天气（高/1）、接送机·接送机老用户（高/1）；优惠池出接送机券与酒店券，商品池出目的地酒店，内容池出上海攻略；行程上下文池补齐行程事实（目的/同行人/天气/时刻…）并按价值分级标注。',n:['n-svc','n-biz','n-coupon','n-goods','n-content','n-trip'],e:[]},
+    {t:'服务池：说明书四档匹配（链路已展开）',x:'1234 航延险：favor=insure_delay 命中必推，weather=雨 命中优先推，dept_inf=20>6 命中可推，fields 未购→不可推不命中；跨档取必推。1112 免费住宿：transfer=0 命中不可推，一票否决。',n:['n-svc-c1','n-svc-c2'],e:['e-svc-c1','e-svc-c1c2'],expand:'svc'},
+    {t:'因子生成',x:'六池把「资格事实 + 规则」翻译成标准化因子。业务池因子同时带服务id与业务id+命中场景：ins·恶劣天气 join 服务说明书领域=保险 → 1234 单次航延险，既知道推什么服务，又知道推该业务的什么功能；行程上下文因子带变量取值与属性分级。',n:['n-svc-c3','n-biz','n-coupon','n-goods','n-content','n-trip'],e:['e-svc-c2c3']},
+    {t:'STEP 1 · 硬规则过滤',x:'代码确定性执行：5678 特惠送机「审核中」、1112「关闭」→ 启停状态剔除；fields=已购、budget=0 等不可推表达式一票否决；疲劳度与合规红线兜底。',n:['n-filter'],e:['e-svc-c3filter','e-biz-filter','e-coupon-filter','e-goods-filter','e-content-filter','e-trip-filter']},
+    {t:'STEP 2 · 排序选品',x:'打分 = 场景匹配 + 偏好 + 转化预估；必推保底位有配额，跨池打散。选出 Top3：单次航延险（必推）、目的地酒店（交叉必推）、酒店立减券。',n:['n-rank'],e:['e-filter-rank','e-bus-rank']},
+    {t:'STEP 3 · LLM 组装 → 输出',x:'基于事实生成文案：「明天有雨，航班延误自动赔，不用盯屏幕」。事实校验通过才放行；失败降级标准文案。',n:['n-llm','n-output'],e:['e-rank-llm','e-llm-output','e-bus-llm']},
+    {t:'效果回流',x:'用户点击了航延险。曝光/点击/转化分池归因：服务产品看到「航延偏好×恶劣天气」转化高，在修改内容列留痕并追加类似规则；算法拿数据训练排序模型；画像补强 favor 权重。系统越用越懂他。',n:['n-feedback'],e:['e-output-feedback','e-fb-supply','e-fb-rank','e-fb-understand']}
+  ];
+  var di=-1,demoOn=false,timer=null;
+  var demobar=document.getElementById('demobar');
+  function clearHot(){
+    document.querySelectorAll('.node.hot').forEach(function(n){n.classList.remove('hot');});
+    Object.keys(edgeEls).forEach(function(k){var p=edgeEls[k];p.setAttribute('stroke','#94a3b8');p.setAttribute('stroke-width','1.8');p.setAttribute('marker-end','url(#arr)');p.setAttribute('opacity','0.85');});
+  }
+  function showStep(i){
+    di=i;var s=steps[i];clearHot();
+    if(s.expand)setExpand(s.expand,true);
+    s.n.forEach(function(id){var el=document.getElementById(id);if(el)el.classList.add('hot');});
+    s.e.forEach(function(id){var p=edgeEls[id];if(p){p.setAttribute('stroke','#f59e0b');p.setAttribute('stroke-width','3');p.setAttribute('marker-end','url(#arrhot)');p.setAttribute('opacity','1');}});
+    document.getElementById('dstep').textContent='第 '+(i+1)+' / '+steps.length+' 步';
+    document.getElementById('dtitle2').textContent=s.t;
+    document.getElementById('dtext').textContent=s.x;
+    document.querySelector('#dprog i').style.width=((i+1)/steps.length*100)+'%';
+    document.getElementById('dprev').disabled=(i===0);
+    document.getElementById('dnext').disabled=(i===steps.length-1);
+  }
+  function stopPlay(){if(timer){clearInterval(timer);timer=null;}document.getElementById('dplay').textContent='自动播放';}
+  function startDemo(){demoOn=true;demobar.classList.add('on');drawer.classList.remove('open');showStep(0);}
+  function exitDemo(){demoOn=false;stopPlay();demobar.classList.remove('on');clearHot();POOL_IDS.forEach(function(p){setExpand(p,false);});}
+  document.getElementById('btn-demo').addEventListener('click',function(){if(demoOn){exitDemo();}else{startDemo();}});
+  document.getElementById('dexit').addEventListener('click',exitDemo);
+  document.getElementById('dprev').addEventListener('click',function(){stopPlay();if(di>0)showStep(di-1);});
+  document.getElementById('dnext').addEventListener('click',function(){stopPlay();if(di<steps.length-1)showStep(di+1);});
+  document.getElementById('dplay').addEventListener('click',function(){
+    if(timer){stopPlay();return;}
+    document.getElementById('dplay').textContent='暂停';
+    if(di>=steps.length-1)showStep(0);
+    timer=setInterval(function(){if(di<steps.length-1){showStep(di+1);}else{stopPlay();}},4000);
+  });
+
+  fit();
+}catch(e){
+  var d=document.createElement('div');d.style.cssText='padding:16px;font-size:13px;color:#b91c1c;';
+  d.textContent='交互脚本加载失败，静态结构仍可阅读：左侧理解层（场景识别/用户画像）与 6 个内容池直连右侧决策层（过滤→排序→LLM组装）→输出→回流；点击内容池可展开加工链路并查看说明书系统。';
+  document.body.appendChild(d);
+}
+})();
+</script>
+</body>
+</html>
