@@ -370,13 +370,31 @@ try{
     if(ev.target && ev.target.closest && ev.target.closest('#dclose')) closeDrawer();
   });
   document.addEventListener('keydown',function(ev){
-    if(ev.key==='Escape') closeDrawer();
+    if(ev.key==='Escape'){closeDrawer();applyDemoLayout();}
   });
   var POOL_IDS=['svc','biz','coupon','goods','content','trip'];
   var expanded={svc:false,biz:false,coupon:false,goods:false,content:false,trip:false};
 
   function layoutStage(){stage.style.top=topbar.offsetHeight+'px';}
-  layoutStage();window.addEventListener('resize',function(){layoutStage();fit();});
+  layoutStage();window.addEventListener('resize',function(){layoutStage();fit();applyDemoLayout();});
+  /* 演示态防遮挡布局：抽屉让出顶栏、控制区左置且不与抽屉重叠、缩放控件让位 */
+  function applyDemoLayout(){
+    if(demoOn){
+      var vw=window.innerWidth||document.documentElement.clientWidth||1280;
+      var dw=drawer.classList.contains('open')?Math.min(560,Math.round(vw*0.44)):0;
+      var th=topbar.offsetHeight;
+      drawer.style.top=th+'px';drawer.style.height='calc(100% - '+th+'px)';drawer.style.width=dw?dw+'px':'';
+      demobar.style.left='12px';demobar.style.transform='none';demobar.style.bottom='12px';
+      demobar.style.width=Math.max(320,vw-dw-24)+'px';
+      var zc=document.getElementById('zoomctl');
+      zc.style.right=(dw+14)+'px';
+      zc.style.bottom=(demobar.classList.contains('on')?(demobar.offsetHeight||150)+24:14)+'px';
+    }else{
+      drawer.style.top='';drawer.style.height='';drawer.style.width='';
+      demobar.style.left='';demobar.style.transform='';demobar.style.bottom='';demobar.style.width='';
+      var zc2=document.getElementById('zoomctl');zc2.style.right='';zc2.style.bottom='';
+    }
+  }
   function apply(){world.style.transform='translate('+pan.x+'px,'+pan.y+'px) scale('+scale+')';}
   function fit(){var vw=viewport.clientWidth,vh=viewport.clientHeight;scale=Math.min(vw/W,vh/H)*0.97;pan.x=(vw-W*scale)/2;pan.y=(vh-H*scale)/2;apply();}
 
@@ -391,14 +409,14 @@ try{
     svc:{name:'🛎 服务信息池',who:'服务产品',iface:'资格接口（各服务履约方提供）',sysname:'服务说明书维护系统',
       ph:'如：贵宾厅',cols:cols15('服务id','服务名称'),tw:1560,
       rows:[
-        {id:'1234',n:'单次航延险',dom:'保险',biz:'航延险',must:'favor=insure_delay（航延偏好）',pri:'weather=雨，雪（恶劣天气）',can:'dept_inf>6（起飞前6小时）',no:'fields=insure_delay（买了航延险）',ext:'{"source":"xxxxx","amount":"xxx"}',creator:'示例产品A',start:'',end:'',st:'开启',editor:'示例产品A',chg:'新建'},
-        {id:'5678',n:'特惠送机',dom:'用车',biz:'送机',must:'favor=car_coupon（送机偏好）',pri:'if_car_coupon=1（满足特惠租车）',can:'dept_inf>3（起飞前3小时）',no:'fields=car（买了送机）',ext:'',creator:'示例产品B',start:'',end:'',st:'审核中',editor:'示例产品A',chg:'修改服务id'},
-        {id:'1112',n:'中转-免费住宿',dom:'中转',biz:'免费住宿',must:'if_need=1（中转场景且需要住宿）',pri:'transfertime>6（中转大于6小时）',can:'transfer=1（中转场景）',no:'transfer=0（非中转场景）',ext:'',creator:'示例产品C',start:'',end:'',st:'关闭',editor:'示例产品A',chg:'修改必推规则'}
+        {id:'1234',n:'单次航延险',dom:'保险',biz:'航延险',must:'favor=insure_delay（航延偏好）',pri:'weather=雨，雪（恶劣天气）',can:'dept_inf>6（起飞前6小时）',no:'fields=insure_delay（买了航延险）',ext:'{"source":"xxxxx","amount":"xxx"}',creator:'示例产品A',start:'2026-12-01',end:'2027-01-31',st:'开启',editor:'示例产品A',chg:'新建'},
+        {id:'5678',n:'特惠送机',dom:'用车',biz:'送机',must:'favor=car_coupon（送机偏好）',pri:'if_car_coupon=1（满足特惠租车）',can:'dept_inf>3（起飞前3小时）',no:'fields=car（买了送机）',ext:'{"source":"demo_transfer","remark":"接送机演示"}',creator:'示例产品B',start:'2026-12-01',end:'2027-01-31',st:'审核中',editor:'示例产品A',chg:'修改服务id'},
+        {id:'1112',n:'中转-免费住宿',dom:'中转',biz:'免费住宿',must:'if_need=1（中转场景且需要住宿）',pri:'transfertime>6（中转大于6小时）',can:'transfer=1（中转场景）',no:'transfer=0（非中转场景）',ext:'{"source":"demo_transit","remark":"中转住宿演示"}',creator:'示例产品C',start:'2026-12-01',end:'2027-01-31',st:'关闭',editor:'示例产品A',chg:'修改必推规则'}
       ],
       selects:{st:['开启','审核中','关闭'],dom:['保险','用车','中转','贵宾厅','特殊旅客关怀']},
       assocExample:'<table><tr><th>服务id</th><th>已持有</th><th>有资格</th><th>命中档</th></tr><tr><td>1234 单次航延险</td><td>否</td><td>是</td><td>必推（favor=insure_delay 命中）</td></tr><tr><td>5678 特惠送机</td><td>否</td><td>是</td><td>可推（dept_inf=20&gt;3）</td></tr><tr><td>1112 中转-免费住宿</td><td>否</td><td>否（非中转）</td><td>不可推（transfer=0）</td></tr></table>',
       factor:'{\n "行程id":"10001","用户id":"88888","服务id":"1234",\n "服务名称":"单次航延险","启停状态":"开启",\n "行程信息":{"航班号":"CA1234","weather":"雨","dept_inf":20},\n "用户事实":{"favor":["insure_delay"],"fields":[]},\n "规则":{\n  "必推":["favor=insure_delay"],\n  "优先推":["weather=雨，雪"],\n  "可推":["dept_inf>6"],\n  "不可推":["fields=insure_delay"]\n },\n "扩展字段":{"source":"xxxxx","amount":"xxx"},\n "说明书版本":"v1.3"\n}',
-      tip:'能用 ≠ 要推：fields=insure_delay（已买航延险）写在不可推格，引擎一票否决；推不推由四档条件表达式判。公开仓库演示数据，创建人/修改人已脱敏。'},
+      tip:'能用 ≠ 要推：fields=insure_delay（已买航延险）写在不可推格，引擎一票否决；推不推由四档条件表达式判。公开仓库演示数据，创建人/修改人已脱敏。开始/结束时间（2026-12-01→2027-01-31）与 5678/1112 扩展字段为负责人指定补全的虚构演示值（模拟有效期，非生产配置或权益承诺），不新增过滤/排序/生效规则；启停状态仍为 1234 开启、5678 审核中、1112 关闭。'},
     biz:{name:'🏢 业务信息池',who:'业务产品 + 业务运营',iface:'权益资格接口（会员系统提供）+ 业务规则/事实依据',sysname:'业务说明书维护系统',
       ph:'如：新客礼包',cols:cols15('权益id','权益名称'),tw:1560,rows:[],selects:{},
       assocExample:'<table><tr><th>业务id</th><th>命中场景（功能）</th><th>权重/顺序</th><th>推荐理由</th><th>join 服务id</th><th>服务名称</th></tr><tr><td>car 接送机</td><td>早班机</td><td>中 / 2</td><td>早班机时段打车不便</td><td>5678</td><td>特惠送机</td></tr><tr><td>ins 保险</td><td>恶劣天气</td><td>高 / 1</td><td>目的地天气恶劣，航延风险高</td><td>1234</td><td>单次航延险</td></tr><tr><td>member 会员权益</td><td>续费（interv=20&lt;30）</td><td>高 / 1</td><td>续费窗口临近，权益延续价值高</td><td>待登记</td><td>会员服务待服务说明书登记</td></tr></table>',
@@ -886,19 +904,19 @@ try{
     var tab0=document.getElementById('tab0btn');
     if(tab0)tab0.textContent=(p==='coupon')?'① 研发 · 券信息采集':(p==='goods')?'① 商品标签后台':(p==='trip')?'① 行程上下文说明书':'① 维护 · 配置系统';
     dtabs.classList.add('on');renderTab();
-    drawer.classList.add('open');markSel('n-'+p);
+    drawer.classList.add('open');markSel('n-'+p);applyDemoLayout();
   }
   function openDrawer(key){
     var d=(key==='overview')?overview:D[key];if(!d)return;
     curPool=null;dtabs.classList.remove('on');
     dtitle.textContent=d.t;dbody.innerHTML=d.h;dbody.scrollTop=0;
-    drawer.classList.add('open');markSel(key);
+    drawer.classList.add('open');markSel(key);applyDemoLayout();
   }
   function markSel(id){
     document.querySelectorAll('.node.sel').forEach(function(n){n.classList.remove('sel');});
     var el=document.getElementById(id);if(el&&el.classList.contains('node'))el.classList.add('sel');
   }
-  document.getElementById('dclose').addEventListener('click',closeDrawer);
+  document.getElementById('dclose').addEventListener('click',function(){closeDrawer();applyDemoLayout();});
   document.getElementById('btn-overview').addEventListener('click',function(){openDrawer('overview');});
   document.getElementById('buslab').addEventListener('click',function(){openDrawer('bus');});
   dtabs.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b||!curPool)return;curTab=+b.dataset.tab;renderTab();});
@@ -1080,7 +1098,7 @@ try{
    und:{keys:{user:'88888',trip:'10004'},scene:'出发前 · 出行保障',intent:'延误应对 · 保障',profile:'航延险购买偏好',trip:'目的地有恶劣天气 · weather=雨 · 航班尚未延误 · 未购买航延险'},
    pools:{
     trip:[ci('weather','目的地恶劣天气','航班动态','中价值','weather=雨','实时','keep','保障类触发事实'),ci('flight_status','航班尚未延误','航班动态','中价值','flight_status=正常','实时','keep','投保时点成立'),ci('dept_inf','明日出发','行程事实接口','基础信息','dept_inf=20','实时','backup','备用时点'),ci('companion','单人出行','订单事实','高价值','companion=单人','实时','na','未采用')],
-    svc:[ci('1234','单次航延险','服务说明书','必推档','favor=insure_delay 命中','开启','keep','保障意图最匹配'),ci('5678','特惠送机','服务说明书','可推档','dept_inf=20>3','审核中','low','合格但意图弱相关，排序第2未选用'),ci('1112','中转-免费住宿','服务说明书','不可推','transfer=0','关闭','exh','非中转一票否决'),ci('2201','贵宾厅','模拟候选·待登记','资格不成立（演示）','非会员（演示）','模拟关闭','exa','资格不符')],
+    svc:[ci('1234','单次航延险','服务说明书','必推档','favor=insure_delay 命中','开启','keep','保障意图最匹配'),ci('5678','特惠送机','服务说明书','可推档','dept_inf=20>3','开启（演示假设：已审核开启；正式示例表为审核中）','low','可推档合格但意图弱相关，排序第2未选用'),ci('1112','中转-免费住宿','服务说明书','不可推','transfer=0','关闭','exh','非中转一票否决'),ci('2201','贵宾厅','模拟候选·待登记','资格不成立（演示）','非会员（演示）','模拟关闭','exa','资格不符')],
     biz:[ci('ins-s1','目的地天气恶劣，航延风险高','业务池 ins·恶劣天气','高/1','weather=雨，雪','命中','core','核心理由'),ci('ins-s3','当前行程可投保，保障缺口可补','业务池 ins·可定保险','低/3','if_insure=1','命中','aux','辅助表达'),ci('ins-s2','该航线历史延误率高','业务池 ins·历史延误率高','中/2','delay_rate>0.3','未命中（演示 delay_rate=0.2）','backup','备用未采用')],
     coupon:[ci('CPN_TRANSFER','接送机立减10元券','券中心接口','高','接送机订单','可领取','exa','适用限制不符'),ci('CPN_CASHBACK','会员下单返现','会员接口','中','会员下单','资格不成立（演示）','exa','无适用优惠')],
     goods:[ci('HTL_DEST','目的地酒店','商品标签后台','—','收藏酒店降价','未触发','nt','不加入'),ci('CAR_001','接送机用车','商品标签后台','—','商品级触发','未触发','nt','不加入')],
@@ -1109,8 +1127,8 @@ try{
   {name:'行李较多·额外行李额',commercial:true,
    und:{keys:{user:'88888',trip:'10006'},scene:'行前准备 · 行李办理',intent:'行李安置',profile:'长途旅行 · 有行李需求',trip:'国际航班 · 未购额外行李额 · 预计超免费额度'},
    pools:{
-    trip:[ci('intl','国际航班','订单事实','基础信息','intl=1','实时','keep','行李额场景判定'),ci('bag_free','未购额外行李额','订单事实','基础信息','extra_bag=0','实时','keep','缺口事实'),ci('trip_purpose','长途旅行','订单事实','高价值','trip_purpose=长途','实时','keep','话术方向'),ci('weather','目的地晴天','航班动态','中价值','weather=晴','实时','na','未采用')],
-    svc:[ci('4410','行李额预购','模拟候选·待登记','需求触发（演示）','国际+未购额外行李额','模拟开启','keep','行李意图最匹配'),ci('5678','特惠送机','服务说明书','可推档','dept_inf>3','审核中','low','合格但意图弱相关未选用'),ci('6601','航变改签','模拟候选·待登记','事件未触发','flight_status=正常','模拟开启','exr','无航变事件'),ci('1234','单次航延险','服务说明书','四档未命中','航延偏好未命中','开启','exr','默认不推')],
+    trip:[ci('intl','国际航班','订单事实','基础信息','intl=1','实时','keep','行李额场景判定'),ci('bag_free','未购额外行李额','订单事实','基础信息','extra_bag=0','实时','keep','缺口事实'),ci('dept_inf','距起飞48小时','行程事实接口','基础信息','dept_inf=48','实时','keep','行前时点+可推档条件'),ci('trip_purpose','长途旅行','订单事实','高价值','trip_purpose=长途','实时','keep','话术方向'),ci('weather','目的地晴天','航班动态','中价值','weather=晴','实时','na','未采用')],
+    svc:[ci('4410','行李额预购','模拟候选·待登记','需求触发（演示）','国际+未购额外行李额','模拟开启','keep','行李意图最匹配'),ci('5678','特惠送机','服务说明书','可推档','dept_inf=48>3','开启（演示假设：已审核开启；正式示例表为审核中）','low','可推档合格但意图弱相关未选用'),ci('6601','航变改签','模拟候选·待登记','事件未触发','flight_status=正常','模拟开启','exr','无航变事件'),ci('1234','单次航延险','服务说明书','四档未命中','航延偏好未命中','开启','exr','默认不推')],
     biz:[ci('SIM_BIZ_BAG','预计超免费额度，支持预购','演示理由（业务 bag）','高/1','国际+行李需求','命中','core','核心理由'),ci('SIM_BAG_SAVE','出发更省心','演示理由','辅助','行前准备意图','命中','aux','辅助表达'),ci('SIM_BIZ_DRIVER','司机熟悉路线','演示理由','备用','—','可用','na','未采用')],
     coupon:[ci('SIM_CPN_BAG','提前购买优惠','营销接口（演示）','高','行李额预购订单','符合提前购买条件','keep','利益点'),ci('CPN_CASHBACK','会员下单返现','会员接口','中','会员下单','资格成立','backup','可用但本次不主张'),ci('CPN_TRANSFER','接送机立减10元券','券中心接口','高','接送机订单','可领取','exa','适用限制不符')],
     goods:[ci('CAR_001','接送机用车','商品标签后台','—','商品级触发','未触发','nt','不加入'),ci('HTL_DEST','目的地酒店','商品标签后台','—','收藏酒店降价','未触发','nt','不加入')],
@@ -1124,8 +1142,8 @@ try{
   {name:'目的地住宿·酒店预订',commercial:true,
    und:{keys:{user:'88888',trip:'10007'},scene:'旅游规划 · 住宿意图',intent:'住宿安排',profile:'家庭旅游',trip:'明日抵达 · 尚未订住宿'},
    pools:{
-    trip:[ci('arrive','明日抵达','行程事实接口','基础信息','arrive=明日','实时','keep','时点表达'),ci('htl_booked','尚未订住宿','订单事实','基础信息','htl_booked=0','实时','keep','住宿缺口事实'),ci('trip_purpose','家庭旅游','订单事实','高价值','trip_purpose=家庭','实时','keep','话术方向'),ci('weather','目的地晴天','航班动态','中价值','weather=晴','实时','na','未采用')],
-    svc:[ci('7701','酒店预订服务','模拟候选·待登记','需求触发（演示）','住宿意图+未订住宿','模拟开启','keep','住宿意图最匹配（服务级）'),ci('5678','特惠送机','服务说明书','可推档','dept_inf>3','审核中','low','合格但意图弱相关未选用'),ci('1234','单次航延险','服务说明书','四档未命中','航延偏好未命中','开启','exr','默认不推'),ci('1112','中转-免费住宿','服务说明书','不可推','transfer=0','关闭','exh','非中转一票否决')],
+    trip:[ci('arrive','明日抵达','行程事实接口','基础信息','arrive=明日','实时','keep','时点表达'),ci('htl_booked','尚未订住宿','订单事实','基础信息','htl_booked=0','实时','keep','住宿缺口事实'),ci('dept_inf','距起飞20小时','行程事实接口','基础信息','dept_inf=20','实时','keep','行前时点+可推档条件'),ci('trip_purpose','家庭旅游','订单事实','高价值','trip_purpose=家庭','实时','keep','话术方向'),ci('weather','目的地晴天','航班动态','中价值','weather=晴','实时','na','未采用')],
+    svc:[ci('7701','酒店预订服务','模拟候选·待登记','需求触发（演示）','住宿意图+未订住宿','模拟开启','keep','住宿意图最匹配（服务级）'),ci('5678','特惠送机','服务说明书','可推档','dept_inf=20>3','开启（演示假设：已审核开启；正式示例表为审核中）','low','可推档合格但意图弱相关未选用'),ci('1234','单次航延险','服务说明书','四档未命中','航延偏好未命中','开启','exr','默认不推'),ci('1112','中转-免费住宿','服务说明书','不可推','transfer=0','关闭','exh','非中转一票否决')],
     biz:[ci('SIM_BIZ_HTL','住宿尚未安排','演示理由（业务 hotel）','高/1','htl_booked=0','命中','core','核心理由'),ci('SIM_HTL_FAMILY','适合家庭出行的酒店','演示理由','辅助','家庭旅游画像','命中','aux','辅助表达'),ci('SIM_BIZ_TRAFFIC','目的地交通便利','演示理由','备用','—','可用','na','未采用')],
     coupon:[ci('SIM_CPN_HTL','住宿优惠','营销接口（演示）','高','酒店订单','可用','keep','利益点'),ci('CPN_CASHBACK','会员下单返现','会员接口','中','会员下单','资格成立','backup','可用但本次不主张'),ci('CPN_TRANSFER','接送机立减10元券','券中心接口','高','接送机订单','可领取','exa','适用限制不符')],
     goods:[ci('HTL_DEST','目的地酒店商品','商品标签后台','—','收藏酒店降价','未触发','nt','无商品级触发→不指定商品'),ci('CAR_001','接送机用车','商品标签后台','—','商品级触发','未触发','nt','不加入')],
@@ -1140,7 +1158,7 @@ try{
    und:{keys:{user:'88888',trip:'10008'},scene:'行前规划 · 酒店预订意图',intent:'酒店预订',profile:'曾收藏该酒店',trip:'距出发3天 · 收藏酒店出现真实模拟降价事件'},
    pools:{
     trip:[ci('dept_inf','距出发3天','行程事实接口','基础信息','dept_inf=72','实时','keep','时点事实'),ci('fav_event','收藏酒店降价事件','商品级触发事件（模拟）','高价值','price 500→420','实时事件','keep','商品级触发成立'),ci('trip_purpose','旅游','订单事实','高价值','trip_purpose=旅游','实时','backup','备用'),ci('weather','目的地晴天','航班动态','中价值','weather=晴','实时','na','未采用')],
-    svc:[ci('7701','酒店预订服务','模拟候选·待登记','需求触发（演示）','酒店预订意图','模拟开启','keep','服务+商品下钻'),ci('5678','特惠送机','服务说明书','可推档','dept_inf>3','审核中','low','合格但意图弱相关未选用'),ci('1234','单次航延险','服务说明书','四档未命中','航延偏好未命中','开启','exr','默认不推')],
+    svc:[ci('7701','酒店预订服务','模拟候选·待登记','需求触发（演示）','酒店预订意图','模拟开启','keep','服务+商品下钻'),ci('5678','特惠送机','服务说明书','可推档','dept_inf=72>3','开启（演示假设：已审核开启；正式示例表为审核中）','low','可推档合格但意图弱相关未选用'),ci('1234','单次航延险','服务说明书','四档未命中','航延偏好未命中','开启','exr','默认不推')],
     biz:[ci('SIM_BIZ_FAV','收藏酒店出现真实降价','演示理由（业务 hotel+事件）','高/1','fav_event 成立','命中','core','核心理由'),ci('SIM_HTL_DATE','入住日期符合条件时可查看最新价格','演示理由','辅助','库存/日期事实（模拟）','命中','aux','辅助表达与事实护栏'),ci('SIM_BIZ_TRAFFIC','目的地交通便利','演示理由','备用','—','可用','na','未采用')],
     coupon:[ci('SIM_CPN_HTL','酒店优惠券','营销接口（演示）','中','酒店订单','可用','backup','本次价格为商品事实非券，不叠加主张'),ci('CPN_TRANSFER','接送机立减10元券','券中心接口','高','接送机订单','可领取','exa','适用限制不符')],
     goods:[ci('HTL_DEST','收藏酒店·示例房型','商品标签后台+价格事实','—','收藏酒店降价','触发成立·500→420（模拟）','keep','商品级触发→加入并下钻'),ci('CAR_001','接送机用车','商品标签后台','—','商品级触发','未触发','nt','不加入')],
@@ -1233,23 +1251,23 @@ try{
       sum:'六池输出标准化因子（事实+规则/优先+版本），关联匹配汇总为带来源的候选服务包。',
       panel:sec('输入','<p>各池关联结果（请求时实时逻辑视图）</p>'+candTbl('行程事实',P.trip)+candTbl('业务理由',P.biz)+candTbl('券资格',P.coupon))+
         sec('处理依据','<ul><li>因子=事实+规则/优先+版本号；badcase 可按版本归因、可回滚</li><li>可享拆「已持有/有资格」两个事实字段；关联层只透传不筛选</li><li>金额与权益措辞不允许下游改写</li></ul>')+
-        sec('输出',preJ({trip_id:c.und.keys.trip,user_id:c.und.keys.user,candidate_services:P.svc.filter(function(x){return x.res==='keep'||x.res==='low';}).map(function(x){return x.id;}),coupon_available:keepCpn,goods_added:P.goods.some(function(x){return x.res==='keep';}),factor_version:'demo-v1'}))});
+        sec('输出',preJ({trip_id:c.und.keys.trip,user_id:c.und.keys.user,关联输出_完整候选包:{service_candidates:P.svc.map(function(x){return{service_id:x.id,命中与处理:RES[x.res][0],适用状态:x.state};}),coupon_candidates:P.coupon.map(function(x){return{券id:x.id,命中与处理:RES[x.res][0],适用状态:x.state};}),goods_trigger:P.goods.some(function(x){return x.res==='keep';})},factor_version:'demo-v1'})+'<p class="dp-note">关联匹配交付完整候选包（服务 '+P.svc.length+' 项 / 券 '+P.coupon.length+' 项，含各候选事实与规则命中状态），原样送模型一；删除/排除是模型一的职责，不在关联阶段预删。</p>')});
     var dropTbl=c.drops.length?'<table><tr><th>候选</th><th>排除依据</th></tr>'+c.drops.map(function(d){return '<tr><td>'+esc(d.id)+'</td><td>'+esc(d.why)+'</td></tr>';}).join('')+'</table>':'<p class="dp-note">无排除项</p>';
     S.push({t:'模型一 · 过滤',n:['n-filter'],e:['e-match-filter','e-svc-c3match','e-biz-c3match','e-coupon-c3match','e-goods-c3match','e-content-c3match','e-trip-c3match'],
       sum:c.commercial?('过滤通过 '+c.pass.join(', ')+'；排除 '+c.drops.length+' 项均带原因；本案例有合格候选。'):'无合格商业候选：全部被硬规则/资格排除 → 停止商业推荐，仅演示独立关怀与反馈。',
-      panel:sec('输入','<p>完整候选：服务 '+P.svc.map(function(x){return x.id;}).join('/')+'；券 '+P.coupon.map(function(x){return x.id;}).join('/')+'；商品触发 '+(P.goods.some(function(x){return x.res==='keep';})?'成立':'未成立')+'</p>')+
+      panel:sec('输入','<p>完整候选（与关联匹配输出 ID/数量一致）：服务 '+P.svc.map(function(x){return x.id;}).join('/')+'（'+P.svc.length+' 项）；券 '+P.coupon.map(function(x){return x.id;}).join('/')+'（'+P.coupon.length+' 项）；商品触发 '+(P.goods.some(function(x){return x.res==='keep';})?'成立':'未成立')+'</p>')+
         sec('处理依据','<ul><li>不可推档、资格不符、事实无效、重复已购、不适用优惠、互斥、体验硬约束</li><li>启停：审核中/关闭不参与；缺必要事实→不输出相应主张</li><li>无合格候选允许不推荐；画像仅用于相关性，不一概排除</li></ul>')+
         sec('输出',(c.pass.length?'<p>合格服务：<b>'+esc(c.pass.join(', '))+'</b></p>':'<div class="dp-na">无合格商业服务 → 不输出商业卡片（允许不推荐）</div>')+dropTbl+'<p class="dp-note">可用信息：券 '+esc(keepCpn)+'；商品 '+(P.goods.some(function(x){return x.res==='keep';})?'加入':'不加入')+'</p>')});
     var orderTbl=c.rank.order.length?'<table><tr><th>排序</th><th>服务</th><th>排序依据</th></tr>'+c.rank.order.map(function(o){return '<tr><td>'+o.pos+'</td><td>'+esc(o.id)+'</td><td>'+esc(o.why)+'</td></tr>';}).join('')+'</table>':'<div class="dp-na">无可排序服务</div>';
     S.push({t:'模型二 A · 服务排序',n:['n-rank-a'],e:['e-filter-ranka'],
       sum:c.commercial?('排序 '+c.rank.order.map(function(o){return o.id+' 第'+o.pos;}).join('、')+'；选定 '+c.rank.chosen+'；池内优先与全局排序共存不重复计分。'):'不适用：模型一无合格商业候选，服务排序不执行。',
-      panel:sec('输入','<p>过滤后服务：'+esc(c.pass.join(', ')||'无')+'</p>')+
+      panel:sec('输入','<p>模型一过滤合格服务（与模型一输出一致）：'+esc(c.pass.join(', ')||'无（0 合格）')+'</p>')+
         sec('处理依据','<ul><li>'+esc(c.rank.why)+'</li><li>使用供给池已有档位/优先信息 + 人工权重/显式顺序；同一优先值不重复计分</li><li>不强制固定计分公式；信息组合不是服务排序（B 环节职责）</li></ul>')+
         sec('输出',c.commercial?orderTbl+'<p>本次选定服务：<b>'+esc(c.rank.chosen)+'</b>（默认服务级；商品级触发成立才下钻商品）</p>':'<div class="dp-na">不适用（无合格商业候选）</div>')});
     var slotTbl=c.slots.length?'<table><tr><th>槽位</th><th>选中信息</th><th>来源</th><th>选择理由</th></tr>'+c.slots.map(function(s){return '<tr><td>'+esc(s.slot)+'</td><td>'+esc(s.text)+'</td><td>'+esc(s.src)+'</td><td>'+esc(s.why)+'</td></tr>';}).join('')+'</table>':'<div class="dp-na">无商业信息包</div>';
     S.push({t:'模型二 B · 信息组合排序',n:['n-rank-b'],e:['e-ranka-rankb'],
       sum:c.commercial?('信息包：'+c.slots.map(function(s){return s.slot+'='+s.text;}).join('；')+'。备用信息不全部塞入文案。'):'不适用：无选定服务，信息组合排序不执行。',
-      panel:sec('输入','<p>已选服务 '+esc(c.rank.chosen||'无')+' + 可用信息候选（业务理由/券/行程事实/内容备用）</p>'+candTbl('业务理由候选',P.biz)+candTbl('优惠候选',P.coupon)+candTbl('内容候选',P.content))+
+      panel:sec('输入','<p>已选服务 '+esc(c.rank.chosen||'无')+' + 可用信息候选（业务理由/券/行程事实/内容备用）</p><p class="dp-note">下表为全量候选展示（含排除/未采用原因）；有效输入仅「命中保留/备用」标记项，已排除项不作为有效输入。</p>'+candTbl('业务理由候选',P.biz)+candTbl('优惠候选',P.coupon)+candTbl('内容候选',P.content))+
         sec('处理依据','<ul><li>围绕已选服务选核心理由/辅助理由/利益点与表达先后</li><li>按配置权重、优先级、冲突/去重规则选有限信息；备用未采用≠过滤失败</li><li>商品与内容只在适用时进入</li></ul>')+
         sec('输出',c.commercial?slotTbl+'<p class="dp-note">备用未采用：'+esc(c.backup.join('、')||'无')+'；表达顺序：'+esc(c.express)+'</p>':'<div class="dp-na">不适用（无选定服务）</div>')});
     var copyHtml=c.commercial?'<div class="dpcopy">'+c.frags.map(function(f,i){return '<span class="frag" data-fi="'+i+'">'+esc(f.t)+'</span>';}).join('')+'</div><p class="dp-note">点击文案片段：溯源供给池/因子与模型二选择理由，并可定位画布节点。</p>':'<div class="dp-na">本案例无商业卡片：无合格商业服务，不假造商业文案。</div>';
@@ -1281,13 +1299,14 @@ try{
     ids.forEach(function(id){var el=document.getElementById(id);if(!el)return;var r=rect(id);x1=Math.min(x1,r.x);y1=Math.min(y1,r.y);x2=Math.max(x2,r.x+r.w);y2=Math.max(y2,r.y+r.h);});
     if(x2<x1)return;
     var vw=viewport.clientWidth,vh=viewport.clientHeight;
-    var dw=drawer.classList.contains('open')?Math.min(960,vw*0.96):0;
-    var aw=Math.max(320,vw-dw-30),ah=Math.max(240,vh-190);
+    var dw=(demoOn&&drawer.classList.contains('open'))?(drawer.offsetWidth||Math.min(560,Math.round((window.innerWidth||1280)*0.44))):0;
+    var dh=(demoOn&&demobar.classList.contains('on'))?(demobar.offsetHeight||150):0;
+    var aw=Math.max(320,vw-dw-24),ah=Math.max(240,vh-dh-24);
     var bw=x2-x1+80,bh=y2-y1+80;
     var ns=Math.min(1.15,Math.max(0.3,Math.min(aw/bw,ah/bh)));
-    pan.x=(aw/2+10)-((x1+x2)/2)*ns;pan.y=(ah/2+10)-((y1+y2)/2)*ns;scale=ns;apply();
+    pan.x=(aw/2+12)-((x1+x2)/2)*ns;pan.y=(ah/2+12)-((y1+y2)/2)*ns;scale=ns;apply();
   }
-  function openStepPanel(s){curPool=null;dtabs.classList.remove('on');dtitle.textContent='演示 · '+s.t;dbody.innerHTML=s.panel;dbody.scrollTop=0;drawer.classList.add('open');}
+  function openStepPanel(s){curPool=null;dtabs.classList.remove('on');dtitle.textContent='演示 · '+s.t;dbody.innerHTML=s.panel;dbody.scrollTop=0;drawer.classList.add('open');applyDemoLayout();}
   function showStep(i){
     di=i;var s=curSteps[i];clearHot();hidePop();
     if(s.expand==='all'){POOL_IDS.forEach(function(p){setExpand(p,true);});}
@@ -1305,12 +1324,12 @@ try{
   function stopPlay(){if(timer){clearInterval(timer);timer=null;}document.getElementById('dplay').textContent='自动播放';}
   function resetDemoState(){stopPlay();clearHot();hidePop();POOL_IDS.forEach(function(p){setExpand(p,false);});}
   function startDemo(){
-    demoOn=true;demobar.classList.add('on');curSteps=buildSteps(CASES[curCase],curCase);showStep(0);
+    demoOn=true;demobar.classList.add('on');curSteps=buildSteps(CASES[curCase],curCase);applyDemoLayout();showStep(0);
   }
   function exitDemo(){
     demoOn=false;stopPlay();hidePop();demobar.classList.remove('on');clearHot();
     POOL_IDS.forEach(function(p){setExpand(p,false);});
-    closeDrawer();
+    closeDrawer();applyDemoLayout();
   }
   caseSel.addEventListener('change',function(){
     curCase=+caseSel.value;
