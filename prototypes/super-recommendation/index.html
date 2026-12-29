@@ -24,7 +24,7 @@
   #viewport{position:absolute;left:0;right:0;top:0;bottom:0;overflow:hidden;cursor:grab;touch-action:none;}
   #viewport.dragging{cursor:grabbing;}
   #world{position:absolute;left:0;top:0;width:2900px;height:1550px;transform-origin:0 0;}
-  #edges{position:absolute;left:0;top:0;width:2900px;height:1500px;pointer-events:none;}
+  #edges{position:absolute;left:0;top:0;width:2900px;height:1550px;pointer-events:none;}
   .frame{position:absolute;border-radius:16px;border:1.5px dashed #cbd5e1;background:rgba(241,245,249,.55);}
   .frame .flab{position:absolute;top:-13px;left:14px;font-size:13px;font-weight:700;padding:2px 12px;border-radius:999px;color:#fff;}
   .frame.sub{background:rgba(255,251,235,.5);border-color:#fcd34d;}
@@ -139,7 +139,7 @@
   #demobar .dstep{font-size:11.5px;color:#94a3b8;margin-bottom:3px;}
   #demobar .dtitle{font-size:14.5px;font-weight:700;color:#fbbf24;margin-bottom:3px;}
   #demobar .dtext{font-size:12.5px;line-height:1.55;color:#e2e8f0;}
-  #dmain{max-height:30vh;overflow:auto;margin:6px 0 2px;padding-right:4px;}
+  #dmain{max-height:clamp(160px,calc(100vh - 560px),480px);overflow:auto;margin:6px 0 2px;padding-right:4px;}
   #dmain.hide{display:none;}
   #dmain .mg{margin:0 0 9px;}
   #dmain .mg>h5{margin:0 0 4px;font-size:12.5px;color:#fbbf24;}
@@ -149,7 +149,8 @@
   #dmain th{background:#1e293b;color:#fbbf24;white-space:nowrap;}
   #dmain .mcopy{background:#1e293b;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.8;color:#fef3c7;margin:6px 0;}
   #dmain .mcare{background:#3b1d2a;border:1px solid #f472b6;border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.7;color:#fbcfe8;margin:6px 0;}
-  #dmain .frag{cursor:pointer;border-bottom:1.5px dashed #f59e0b;}
+  #dmain .frag{cursor:pointer;border-bottom:1.5px dashed #f59e0b;background:transparent;color:inherit;}
+  #dmain .frag:hover{background:#334155;}
   #dnote{position:absolute;left:12px;top:10px;z-index:30;display:none;background:#0f172a;color:#fbbf24;font-size:12px;padding:6px 12px;border-radius:999px;box-shadow:0 4px 14px rgba(15,23,42,.3);max-width:70%;}
   #dnote.on{display:block;}
   .subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;}
@@ -378,7 +379,10 @@ try{
       edgeg=document.getElementById('edgeg'),drawer=document.getElementById('drawer'),dbody=document.getElementById('dbody'),
       dtitle=document.getElementById('dtitle'),dtabs=document.getElementById('dtabs'),topbar=document.getElementById('topbar'),
       chainsBox=document.getElementById('chains'),dtoasts=document.getElementById('dtoast');
-  var W=2900,H=1500,pan={x:0,y:0},scale=1;
+  var W=2900,H=1550,pan={x:0,y:0},scale=1;
+  /* 画布尺寸单一来源：world 与 SVG 连线区域同步 H，避免裁切/定位口径不一 */
+  document.getElementById('world').style.height=H+'px';
+  document.getElementById('edges').style.height=H+'px';
 
   /* 关闭抽屉：尽早绑定，避免后续初始化异常阻断；按钮委托 + Esc 双保险 */
   function closeDrawer(){
@@ -1089,7 +1093,7 @@ try{
     trip:[ci('transfer','跨夜中转','行程事实接口','基础信息','transfer=1','实时','keep','中转场景判定'),ci('transfertime','间隔8小时','航班动态','基础信息','transfertime=8','实时','keep','免费住宿资格依据'),ci('weather','目的地晴天','航班动态','中价值','weather=晴','实时','backup','备用'),ci('companion','单人出行','订单事实','高价值','companion=单人','实时','na','本次未采用')],
     svc:[ci('1112','中转-免费住宿','服务说明书','必推档','if_need=1 且 transfertime=8>6','开启（演示假设：已审核开启；示例表为关闭）','keep','中转休息意图最匹配'),ci('2201','贵宾厅','模拟候选·待登记','有资格（演示）','会员权益资格成立','模拟开启','low','不过夜休息，匹配度低于住宿'),ci('5678','特惠送机','服务说明书','四档未命中','送机偏好/资格未命中','审核中','exr','规则未命中+审核中不参与'),ci('1234','单次航延险','服务说明书','四档未命中','航延偏好未命中','开启','exr','全未命中→默认不推')],
     biz:[ci('SIM_BIZ_TRANS','夜间候机时间长，符合免费住宿条件','演示理由（业务 transfer）','高/1','transfer=1 且 transfertime>6','命中','core','核心理由'),ci('SIM_BIZ_REST','养足精神再出发','演示理由','辅助','中转休息意图','命中','aux','辅助表达'),ci('SIM_BIZ_TRAFFIC','目的地交通便利','演示理由','备用','—','可用','na','未采用')],
-    coupon:[ci('SIM_RIGHT_STAY','免费住宿权益','权益接口（演示）','高','中转住宿资格','资格成立','keep','利益点：免费住宿'),ci('CPN_TRANSFER','接送机立减10元券','券中心接口','高','接送机订单','可领取','exa','适用限制不符'),ci('CPN_CASHBACK','会员下单返现','会员接口','中','会员下单','资格不成立（非会员·演示）','exa','权益资格不成立')],
+    coupon:[ci('SIM_RIGHT_STAY','免费住宿权益','权益接口（演示）','高','中转住宿资格','资格成立','keep','利益点：免费住宿'),ci('CPN_TRANSFER','接送机立减10元券','券中心接口','高','接送机订单','可领取','exa','适用限制不符'),ci('CPN_CASHBACK','会员下单返现','会员接口','中','会员下单','当次返现资格不成立（模拟个案）','exa','会员身份成立但当次下单返现资格不成立（权益各自独立·模拟）')],
     goods:[ci('HTL_DEST','目的地酒店','商品标签后台','—','收藏酒店降价','未触发','nt','不加入商品'),ci('CAR_001','接送机用车','商品标签后台','—','商品级触发','未触发','nt','不加入商品')],
     content:[ci('SIM_GUIDE_TRANS','中转休息指南','内容中心','辅助','中转/休息','开启','backup','备用'),ci('GUIDE_DEST','目的地攻略','内容中心','辅助','旅游/行前','开启','na','场景不符未采用')]},
    pass:['1112','2201'],drops:[{id:'5678',why:'四档未命中 + 审核中不参与'},{id:'1234',why:'四档全未命中→默认不推'}],
@@ -1204,7 +1208,7 @@ try{
    frags:[{t:'您的会员权益还有7天到期，',src:['画像 会员到期 interv=7'],why:'生命周期事实槽位',n:['n-profile']},{t:'近期还有出行安排，',src:['行程池 next_trip=1'],why:'价值事实槽位',n:['n-trip']},{t:'可提前了解续费方案，',src:['服务 8801（模拟候选·待登记）','优惠池 SIM_CPN_RENEW'],why:'服务+利益点槽位',n:['n-svc','n-coupon']},{t:'延续适用的出行权益。',src:['业务池 member-s1 推荐理由'],why:'核心理由槽位',n:['n-biz']}],
    care:null,offline:'建议会员生命周期场景与续费优惠联动；会员服务待正式登记入说明书。'},
   {name:'携老出行·独立关怀',commercial:false,
-   und:{keys:{user:'88888',trip:'10010'},scene:'行前准备 · 陪伴老人出行',intent:'陪伴老人出行',profile:'携老出行',trip:'已订接送机 · 已购航延险（模拟事实，fields 同时含 car 与 insure_delay） · 暂无其他合适商业服务'},
+   und:{keys:{user:'88888',trip:'10010'},scene:'行前准备 · 陪伴老人出行',intent:'陪伴老人出行',profile:'携老出行',trip:'已订接送机 · 已购航延险（模拟事实，fields 同时含 car 与 insure_delay）'},
    pools:{
     trip:[ci('companion','携老','订单事实','高价值','companion=携老','实时','keep','关怀触发事实'),ci('car_booked','已订接送机','订单事实','基础信息','fields=car','实时','keep','重复推荐排除依据'),ci('dept_inf','明日出发','行程事实接口','基础信息','dept_inf=20','实时','backup','备用'),ci('weather','目的地晴天','航班动态','中价值','weather=晴','实时','na','未采用'),ci('fields_insure','已购航延险（模拟事实）','订单事实/画像 fields','基础信息','fields 含 insure_delay（与 car 并存）','实时','keep','不可推档一票否决依据（与已购送机并存）')],
     svc:[ci('5678','特惠送机','服务说明书','不可推档','fields=car 已购送机','审核中','exh','重复已购一票否决'),ci('1234','单次航延险','服务说明书','不可推档','fields=insure_delay 已购命中；dept_inf=20>6 同时命中可推','开启','exh','已购不可推一票否决（跨档不可推>可推）'),ci('1112','中转-免费住宿','服务说明书','不可推','transfer=0','关闭','exh','非中转一票否决'),ci('2201','贵宾厅','模拟候选·待登记','资格不成立（演示）','非会员（演示）','模拟关闭','exa','资格不符')],
@@ -1242,16 +1246,16 @@ try{
   function preJ(o){return '<pre>'+esc(JSON.stringify(o,null,1))+'</pre>';}
   var POOL_NAMES={trip:'行程上下文池',svc:'服务信息池',biz:'业务信息池',coupon:'优惠信息池',goods:'商品信息池',content:'内容信息池'};
   var RAW_EXTRA=[
-   {beh:['浏览接送机页（模拟行为）','未加购任何保障'],member:'会员（返现资格成立）',orders:['机票 CA1234 已出票 · 经济舱','无接送机订单'],unknown:['favor 航延偏好=无记录','fields 已购=仅 insure_delay（模拟）']},
-   {beh:['中转行程查询（模拟行为）'],member:'非会员（演示）',orders:['联程机票已出票 · 跨夜中转'],unknown:['fields 已购=无记录','favor=无记录']},
+   {beh:['浏览接送机页（模拟行为）','已购航延险，未新增其他保障（模拟）'],member:'会员（返现资格成立）',orders:['机票 CA1234 已出票 · 经济舱','无接送机订单','fields 已购=仅 insure_delay（模拟·订单事实）'],unknown:['favor 航延偏好=无记录']},
+   {beh:['中转行程查询（模拟行为）'],member:'会员（模拟）· 贵宾厅资格成立；当次会员下单返现资格不成立（权益各自独立）',orders:['联程机票已出票 · 跨夜中转'],unknown:['fields 已购=无记录','favor=无记录']},
    {beh:['已到机场（位置事实·演示）','贵宾厅页浏览（模拟）'],member:'会员 · 高频商旅',orders:['机票已出票 · 商务出行'],unknown:['fields 已购=无记录']},
-   {beh:['航延险产品页浏览（模拟偏好来源）'],member:'非会员（演示）',orders:['机票已出票 · 航班尚未延误'],unknown:['fields 已购=无航延险（保障缺口事实）']},
-   {beh:['航变通知点击（模拟行为）'],member:'商务出行（会员身份不主张）',orders:['原航班已取消（实时事件）'],unknown:['改签资格=演示待确认']},
-   {beh:['行李额页浏览（模拟行为）'],member:'会员（返现资格成立）',orders:['国际机票已出票 · 未购额外行李额'],unknown:['fields 已购=仅 insure_delay（模拟）']},
-   {beh:['目的地酒店搜索（模拟行为）'],member:'会员',orders:['机票已出票 · 未订住宿'],unknown:['fields 已购=仅 insure_delay（模拟）']},
-   {beh:['收藏酒店（既有关系）','降价事件推送点击（模拟）'],member:'会员身份不主张',orders:['无酒店订单 · 收藏关系存在'],unknown:['fields 已购=仅 insure_delay（模拟）','入住日期库存=模拟事实']},
-   {beh:['会员权益页浏览（模拟行为）'],member:'会员 · 7天后到期 interv=7',orders:['后续出行计划 next_trip=1'],unknown:['当前临出行行程 dept_inf=—（无数据）','profit=0 / trip_num=4（演示取值）']},
-   {beh:['已订接送机（fields=car）','已购航延险（fields 含 insure_delay·模拟）'],member:'非会员（演示）',orders:['接送机订单存在'],unknown:['其他商业资格=均不成立']}
+   {beh:['航延险产品页浏览（模拟偏好来源）'],member:'非会员（演示）',orders:['机票已出票 · 航班尚未延误','fields 已购=无航延险（保障缺口事实·订单事实）'],unknown:[]},
+   {beh:['航变通知点击（模拟行为）'],member:'商务出行（会员身份不主张）',orders:['原航班已取消（实时事件）','可查看适用改签方案的资格成立（模拟）；实际改签资格/价格/履约以实时核验为准'],unknown:['实际改签价格与履约=无数据（待实时核验）']},
+   {beh:['行李额页浏览（模拟行为）'],member:'会员（返现资格成立）',orders:['国际机票已出票 · 未购额外行李额','fields 已购=仅 insure_delay（模拟·订单事实）'],unknown:[]},
+   {beh:['目的地酒店搜索（模拟行为）'],member:'会员',orders:['机票已出票 · 未订住宿','fields 已购=仅 insure_delay（模拟·订单事实）'],unknown:[]},
+   {beh:['收藏酒店（既有关系）','降价事件推送点击（模拟）'],member:'会员身份不主张',orders:['无酒店订单 · 收藏关系存在','fields 已购=仅 insure_delay（模拟·订单事实）','入住日期库存=模拟事实（条件符合）'],unknown:[]},
+   {beh:['会员权益页浏览（模拟行为）'],member:'会员 · 7天后到期 interv=7',orders:['后续出行计划 next_trip=1','profit=0 / trip_num=4（演示取值）'],unknown:['当前临出行行程 dept_inf=—（无数据）']},
+   {beh:['已订接送机（fields=car）','已购航延险（fields 含 insure_delay·模拟）'],member:'非会员（演示）',orders:['接送机订单存在'],unknown:['其他商业服务资格=无记录（无数据）']}
   ];
   var SHARED=[
    'dept_inf=20 同时支撑场景「出发前一天」时点、服务 5678 可推档与业务 car-s2 早班机条件；companion=携童 同时支撑画像亲子表达与独立关怀；已购 insure_delay 同时进入画像 fields 与服务 1234 不可推判断。',
@@ -1281,7 +1285,7 @@ try{
     var behRows=R.beh.map(function(b){return ['行为',esc(b),'行为日志（模拟）'];}).concat(R.orders.map(function(o){return ['订单',esc(o),'订单接口（模拟）'];})).concat([['会员属性',esc(R.member),'会员接口（模拟）']]);
     var rawPanel=sec('输入','<p>user_id='+esc(c.und.keys.user)+' · trip_id='+esc(c.und.keys.trip)+'</p><p>'+esc(c.und.trip)+'</p>')+
       sec('原始事实清单',mt(['变量/标签','值','来源','适用状态'],rawRows)+mt(['类型','内容','来源/状态'],behRows)+mt(['标签','值','来源'],tagRows))+
-      sec('处理依据','<ul><li>既有标签=画像接口已存在读取；场景/意图/画像输出=理解层下一步推断，二者区分</li><li>未知/无数据明确标注：'+esc(R.unknown.join('；'))+'</li><li>不预先写推荐结论；不造真实用户信息（全部模拟/脱敏）</li></ul>')+
+      sec('处理依据','<ul><li>既有标签=画像接口已存在读取；场景/意图/画像输出=理解层下一步推断，二者区分</li><li>未知/无数据明确标注：'+esc(R.unknown.join('；')||'无')+'</li><li>不预先写推荐结论；不造真实用户信息（全部模拟/脱敏）</li></ul>')+
       sec('输出',preJ({user_id:c.und.keys.user,trip_id:c.und.keys.trip,tags:c.und.profile.split(' · '),trip_facts:P.trip.map(function(x){return x.id+'='+x.cond;}),behavior:R.beh,orders:R.orders,member:R.member,unknown:R.unknown}));
     var pUnd=sec('输入','<p>user_id='+esc(c.und.keys.user)+' · trip_id='+esc(c.und.keys.trip)+'</p><p>'+esc(c.und.trip)+'</p>')+
       sec('处理依据','<ul><li>场景识别：业务场景 × 阶段 × 触达时机（产品定口径）</li><li>用户意图：由场景 + 行程事实 + 入口行为推断</li><li>用户画像：人群 / 偏好 / 会员属性（算法建模）</li><li>三模块独立输出、关联使用，不合成一张画像</li></ul>')+
@@ -1325,7 +1329,7 @@ try{
       mg('既有标签（画像接口读取，非本步推断）',mt(['标签','值','来源'],tagRows))+
       mg('行为 / 订单 / 会员（模拟事实）',mt(['类型','内容','来源/状态'],behRows))+
       mg('行程事实与实时事件（行程上下文池读取）',mt(['变量','值','来源','适用状态'],rawRows))+
-      mg('未知 / 无数据（明确标注，不编造）',mi(esc(R.unknown.join('；'))))+
+      mg('未知 / 无数据（明确标注，不编造）',mi(esc(R.unknown.join('；')||'无')))+
       mi('本步只列原始信息，不预写推荐结论；场景/意图/画像为下一步理解层独立输出。');
     M[1]=mg('理解层三独立输出',mt(['模块','本次输出','依据'],[['场景识别',esc(c.und.scene),'业务场景×阶段×触达时机'],['用户意图',esc(c.und.intent),'场景+行程事实+入口行为'],['用户画像',esc(c.und.profile),'人群/偏好/会员属性']]))+
       mg('协同口径（共享事实，非机械串行）',mi(esc(SHARED[idx])))+
@@ -1369,7 +1373,7 @@ try{
       M[5]+=mg('V2.3 口径摘录',mi(esc(ORIG1[8])));
     }
     S.push({t:'用户原始信息与标签',lead:'请求进入：列本次模拟用户可取得的原始事实/标签/行为/事件，不预写结论。',note:'演示入口 · 用户原始信息（临时高亮，非新增架构层）',
-      n:['n-scene','n-intent','n-profile','n-trip'],e:['e-bus-trip'],main:M[0],panel:sub([['原始事实与来源',rawPanel],['理解层输入/依据/输出',pUnd]],0)});
+      n:['n-scene','n-intent','n-profile','n-trip'],e:['e-bus-trip'],main:M[0],panel:rawPanel});
     S.push({t:'用户理解 × 六池协同工作',lead:'三理解独立输出 + 六池按需召回同屏呈现；共享事实协同，非机械串行。',note:'理解层 × 六池协同召回（临时高亮）',
       n:['n-scene','n-intent','n-profile','n-svc','n-biz','n-coupon','n-goods','n-content','n-trip'],e:['e-scene-bus','e-intent-bus','e-profile-bus','e-bus-svc','e-bus-biz','e-bus-coupon','e-bus-goods','e-bus-content','e-bus-trip'],expand:'all',
       main:M[1],panel:sub([['六池全量召回',pPools],['服务四档匹配',pFour],['理解三模块',pUnd]],0)});
@@ -1403,7 +1407,7 @@ try{
     var vw=viewport.clientWidth,vh=viewport.clientHeight;
     var dw=(demoOn&&drawer.classList.contains('open'))?(drawer.offsetWidth||Math.min(560,Math.round((window.innerWidth||1280)*0.44))):0;
     var dh=(demoOn&&demobar.classList.contains('on'))?(demobar.offsetHeight||150):0;
-    var aw=Math.max(320,vw-dw-24),ah=Math.max(240,vh-dh-72);
+    var aw=Math.max(320,vw-dw-24),ah=Math.max(200,vh-dh-72);
     var bw=x2-x1+80,bh=y2-y1+80;
     var ns=Math.min(1.15,Math.max(0.18,Math.min(aw/bw,ah/bh)));
     pan.x=(aw/2+12)-((x1+x2)/2)*ns;pan.y=(ah/2+12)-((y1+y2)/2)*ns;scale=ns;apply();
@@ -1426,15 +1430,15 @@ try{
     openStepPanel(s);focusNodes(s.n);
   }
   function stopPlay(){if(timer){clearInterval(timer);timer=null;}document.getElementById('dplay').textContent='自动播放';}
-  var mainOpen=(window.innerHeight||900)>=860;
+  var mainOpen=true; /* 所有视口默认展开详细主说明；会话内保留用户手动收展选择 */
   function syncMain(){dmain.classList.toggle('hide',!mainOpen);document.getElementById('dmainToggle').textContent=mainOpen?'收起主说明 ▲':'展开主说明 ▼';}
   document.getElementById('dmainToggle').addEventListener('click',function(){mainOpen=!mainOpen;syncMain();applyDemoLayout();if(demoOn&&di>=0)focusNodes(curSteps[di].n);});
   function resetDemoState(){stopPlay();clearHot();hidePop();POOL_IDS.forEach(function(p){setExpand(p,false);});}
   function startDemo(){
-    demoOn=true;demobar.classList.add('on');mainOpen=(window.innerHeight||900)>=860;curSteps=buildSteps(CASES[curCase],curCase);applyDemoLayout();showStep(0);
+    demoOn=true;demobar.classList.add('on');mainOpen=true;curSteps=buildSteps(CASES[curCase],curCase);applyDemoLayout();showStep(0);
   }
   function exitDemo(){
-    demoOn=false;stopPlay();hidePop();demobar.classList.remove('on');clearHot();
+    demoOn=false;stopPlay();hidePop();demobar.classList.remove('on');clearHot();mainOpen=true;
     dnote.classList.remove('on');dmain.innerHTML='';
     POOL_IDS.forEach(function(p){setExpand(p,false);});
     closeDrawer();applyDemoLayout();
