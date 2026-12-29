@@ -1408,7 +1408,15 @@ try{
       mi('对账口径：与第3步完全相同分类顺序与 ID/条数；每记录有且仅有一次归类；备用/排序未选/未触发≠过滤失败；理解输出与行程事实保留/透传；案例10无合格商业服务但关怀可独立输出；逐项硬约束证据见右抽屉。');
     M[4]=mg('排序逻辑 · A/B 同一模型两阶段',mi('A 服务排序：场景/意图/画像关联+供给档位+池内优先+人工权重/显式顺序+相关性；B 信息组合：围绕选定服务选核心理由/辅助理由/利益点与表达先后，去重冲突+信息上限；不虚构量化分数/算法公式/新规则'))+
       (c.commercial?c.rank.order.map(function(o){var x=P.svc.filter(function(y){return y.id===o.id;})[0];return mg('第'+o.pos+'名 · '+esc(o.id)+' '+esc(x.label)+'（'+esc(x.pri)+'）',mi('排序理由：'+esc(o.why))+infoView(o.id));}).join(''):mg('不执行商业排序与信息组合',mi('模型一合格 0 项 → A/B 不执行；独立关怀不参加商业排名：'+esc(c.care?c.care.text:'未触发')+'；来源：'+esc(c.care?c.care.src.join('、'):'—')))+P.svc.map(function(x){return mg('服务 '+esc(x.id)+' '+esc(x.label)+' · 非排名信息视图（未选定）',infoView(x.id));}).join(''))+
-      mg('选定服务槽位组合与表达顺序',c.commercial?slotTbl+mi('表达顺序：'+esc(c.express)+'；备用未采用：'+esc(c.backup.join('、')||'无')+'（备用≠过滤失败）'):mi('无选定服务；不强制生成第二名文案；关怀独立输出。'));
+      mg('可选服务 × 选中字段汇总表',mt(['可选服务ID','可选服务','选中状态','选中字段（多字段用分号隔开）'],P.svc.map(function(x){
+        var pos=null;c.rank.order.forEach(function(o){if(o.id===x.id)pos=o.pos;});
+        var chosen=x.id===c.rank.chosen;
+        var st=chosen?'选中（第'+pos+'名）':(pos?'未选中（第'+pos+'名）':clsOf('svc',x)[0]);
+        var vals=[];
+        if(chosen){vals=(c.slots||[]).map(function(s){return s.text;});}
+        else{P.biz.forEach(function(b){if(bizLinksOf(b.id).indexOf(x.id)>=0)vals.push(b.cond);});P.coupon.forEach(function(cp){var kw=CPN_KW[x.id]||[];if(kw.some(function(k){return cp.cond.indexOf(k)>=0;}))vals.push(cp.cond);});}
+        return [esc(x.id),esc(x.label),st,vals.length?esc(vals.join('；')):'无已确认匹配信息（未选中）'];
+      }))+mi('表达顺序：'+esc(c.express)+'；备用未采用：'+esc(c.backup.join('、')||'无')+'（备用≠过滤失败）'));
     M[5]=mg('本次推荐卡片 · 最终输出（首屏）',cardHtml)+
       mg('逐段拆解 · 按原文顺序',mt(['片段原文','槽位/表达作用','来源池/模块','信息ID/值（可回查）','采用依据/事实权益校验'],fragRows))+
       mg('表达顺序/模板配置/校验',mi('表达顺序：'+esc(c.express))+mt(['校验项','本次结果'],[
