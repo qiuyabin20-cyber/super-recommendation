@@ -1285,7 +1285,14 @@ try{
   var PKG_HEAD=['类别/所属池','信息ID/名称','实际值/条件','倾向/优先或适用状态','来源','备注/关联依据'];
   var CPN_KW={'5678':['接送机','送机'],'1112':['住宿','中转'],'2201':['会员','贵宾'],'1234':['航延'],'4410':['行李'],'6601':['改签'],'7701':['酒店'],'8801':['续费']};
   function bizLinksOf(id){for(var i=0;i<BIZ.length;i++){if(id===BIZ[i].id||id.indexOf(BIZ[i].id+'-')===0)return BIZ[i].links||[];}return [];}
-  function poolState(x){return /未命中|不成立/.test(x.pri)?'池内未命中/无资格':'池内命中供给（待第4步判定）';}
+  function poolState(x){var s=[];if(/不可推/.test(x.pri))s.push('命中不可推档（登记事实）');if(/^(关闭|审核中)/.test(x.state))s.push('启停不可参与（'+x.state+'）');if(/未命中|不成立|不适用/.test(x.pri+'｜'+x.cond+'｜'+x.state))s.push('池内未命中/不适用');return s.length?s.join('·')+'：非候选供给':'池内命中供给（待第4步判定）';}
+  function stageTbl(title,items,kind){
+    if(!items||!items.length)return '<div class="dp-na">'+esc(title)+'：本次未使用 / 未触发</div>';
+    var h='<table><tr><th>候选</th><th>来源</th><th>条件/值</th><th>档/优先</th><th>适用状态</th><th>池内阶段状态（非最终结果）</th></tr>';
+    items.forEach(function(it){var st=kind==='svc'?poolState(it):(kind==='goods'?(it.res==='keep'?'已触发（商品级）':'未触发（商品级）'):kind==='content'?((it.res==='keep'||it.res==='core'||it.res==='aux')?'按需采用候选':'备用/未采用候选'):kind==='trip'?'事实透传':'池内登记供给（待第4步判定）');
+      h+='<tr><td><b>'+esc(it.id)+'</b> '+esc(it.label)+'</td><td>'+esc(it.src)+'</td><td>'+esc(it.cond)+'</td><td>'+esc(it.pri)+'</td><td>'+esc(it.state)+'</td><td>'+st+'</td></tr>';});
+    return h+'</table>';
+  }
   function clsOf(kind,x){
     if(kind==='und'||kind==='trip')return ['保留/透传','理解输出与行程事实不参与商业硬过滤；未用于表达≠过滤失败'];
     if(kind==='goods')return x.res==='keep'?['已触发/加入',x.why]:['未触发（不入候选）',x.why];
@@ -1294,6 +1301,7 @@ try{
     if(x.res==='low')return kind==='coupon'?['有效/备用（较低优先未采用）',x.why]:['通过/保留（较低优先·排序未选）',x.why];
     if(x.res==='backup')return ['有效/备用（未采用≠过滤失败）',x.why];
     if(x.res==='nt')return ['未触发（不入候选）',x.why];
+    if(x.res==='na'&&kind==='biz'){if(/排除/.test(x.why)&&/服务|依附/.test(x.why))return ['依附服务排除·不可进入商业',x.why];return ['未采用/未命中（非硬过滤）',x.why];}
     return ['过滤/排除',x.why];
   }  function mg(t,h){return '<div class="mg"><h5>'+t+'</h5>'+h+'</div>';}
   function mi(t){return '<p class="mi">'+t+'</p>';}
@@ -1304,7 +1312,7 @@ try{
     var P=c.pools,S=[];
     var counts=Object.keys(POOL_NAMES).map(function(k){return POOL_NAMES[k]+' '+(P[k]?P[k].length:0)+' 项';}).join(' · ');
     var keepCpn=P.coupon.filter(function(x){return x.res==='keep';}).map(function(x){return x.id;}).join('/')||'无';
-    var poolHtml='';Object.keys(POOL_NAMES).forEach(function(k){poolHtml+='<h4 style="margin-top:12px">'+POOL_NAMES[k]+'</h4>'+candTbl(POOL_NAMES[k],P[k]);});
+    var poolHtml='';Object.keys(POOL_NAMES).forEach(function(k){poolHtml+='<h4 style="margin-top:12px">'+POOL_NAMES[k]+'</h4>'+stageTbl(POOL_NAMES[k],P[k],k);});
     var R=RAW_EXTRA[idx];
     var tagRows=c.und.profile.split(' · ').map(function(t){return [esc(t),'既有标签（画像接口输入）','画像接口读取（模拟·输入事实）'];});
     var rawRows=P.trip.map(function(x){return [esc(x.id),esc(x.cond),esc(x.src),esc(x.state)];});
@@ -1318,16 +1326,16 @@ try{
       sec('输出',preJ({user_id:c.und.keys.user,trip_id:c.und.keys.trip,scene:c.und.scene,intent:c.und.intent,profile:c.und.profile}));
     var pPools=sec('输入','<p>六池配置与因子供给（模拟候选；未登记服务标注「模拟候选·待登记」）</p>'+poolHtml)+
       sec('处理依据','<ul><li>服务池四档+仲裁+硬约束；业务池权重/顺序+独立理由；优惠池资格+领取状态+池内优先</li><li>商品池商品级触发；内容池按需+池内优先；行程池事实透传+分级</li><li>池内优先与模型二全局排序共存，不重复计分</li><li>不规定六池固定执行顺序，不强制所有池参与</li></ul>')+
-      sec('输出','<p>因子供给汇总：'+esc(counts)+'；每个候选带来源/条件/状态/处理结果，交关联匹配与模型一。</p>');
-    var pFour=sec('输入',candTbl('服务候选',P.svc)+'<p class="dp-note">当前变量取值：'+esc(c.und.trip)+'</p>')+
+      sec('输出','<p>因子供给汇总：'+esc(counts)+'；每个候选带来源/条件/状态/池内阶段状态；最终过滤/排序/选中结果见第4/5/6步。</p>');
+    var pFour=sec('输入',stageTbl('服务候选（阶段视图）',P.svc,'svc')+'<p class="dp-note">当前变量取值：'+esc(c.und.trip)+'</p>')+
       sec('处理依据','<ul><li>档内多条规则取或；跨档仲裁 不可推>必推>优先推>可推</li><li>不可推一票否决；必推不能绕过事实资格或体验硬约束</li><li>全未命中→默认不推；启停：审核中/关闭不参与（演示假设逐案例标注）</li></ul>')+
-      sec('输出',candTbl('命中档结果',P.svc));
+      sec('输出',stageTbl('命中档与启停（阶段视图，非最终过滤）',P.svc,'svc')+'<p class="dp-note">最终过滤/排除见第4步对账；排序与选定见第5步。</p>');
     var pAssoc=sec('输入','<p>理解层三模块输出 + 六池因子供给：'+esc(counts)+'</p>')+
       sec('处理依据','<ul><li>user_id 串联画像/意图行为/会员权益；trip_id 串联行程事实/实时事件；service_id 串联服务规则/理由/优惠</li><li>一对多/多对多按实际归属连接；局部标识仅区分记录，不凭数组下标关联</li><li>关联匹配=供给与理解因子的关联使用，不是第四个决策模型</li></ul>')+
-      sec('输出','<p>带来源的候选服务包：</p>'+candTbl('服务候选',P.svc));
-    var pFactor=sec('输入','<p>各池关联结果（请求时实时逻辑视图）</p>'+candTbl('行程事实',P.trip)+candTbl('业务理由',P.biz)+candTbl('券资格',P.coupon))+
+      sec('输出','<p>带来源的候选服务包（阶段视图）：</p>'+stageTbl('服务候选',P.svc,'svc'));
+    var pFactor=sec('输入','<p>各池关联结果（请求时实时逻辑视图·阶段状态，不含最终过滤/排序）</p>'+stageTbl('行程事实',P.trip,'trip')+stageTbl('业务理由',P.biz,'biz')+stageTbl('券资格',P.coupon,'coupon'))+
       sec('处理依据','<ul><li>因子=事实+规则/优先+版本号；badcase 可按版本归因、可回滚</li><li>可享拆「已持有/有资格」两个事实字段；关联层只透传不筛选</li><li>金额与权益措辞不允许下游改写</li></ul>')+
-      sec('输出',preJ({trip_id:c.und.keys.trip,user_id:c.und.keys.user,关联输出_完整候选包:{service_candidates:P.svc.map(function(x){return{service_id:x.id,命中与处理:RES[x.res][0],适用状态:x.state};}),coupon_candidates:P.coupon.map(function(x){return{券id:x.id,命中与处理:RES[x.res][0],适用状态:x.state};}),goods_trigger:P.goods.some(function(x){return x.res==='keep';})},factor_version:'demo-v1'})+'<p class="dp-note">关联匹配交付完整候选包（服务 '+P.svc.length+' 项 / 券 '+P.coupon.length+' 项，含各候选事实与规则命中状态），原样送模型一；删除/排除是模型一的职责，不在关联阶段预删。</p>');
+      sec('输出',preJ({trip_id:c.und.keys.trip,user_id:c.und.keys.user,关联输出_完整候选包:{service_candidates:P.svc.map(function(x){return{service_id:x.id,档:x.pri,适用状态:x.state,池内阶段状态:poolState(x)};}),coupon_candidates:P.coupon.map(function(x){return{券id:x.id,适用状态:x.state,资格状态:x.state};}),goods_trigger:P.goods.some(function(x){return x.res==='keep';})},factor_version:'demo-v1'})+'<p class="dp-note">关联匹配交付完整候选包（服务 '+P.svc.length+' 项 / 券 '+P.coupon.length+' 项，含各候选事实与规则命中状态），原样送模型一；删除/排除是模型一的职责，不在关联阶段预删。</p>');
     var dropTbl=c.drops.length?'<table><tr><th>候选</th><th>排除依据</th></tr>'+c.drops.map(function(d){return '<tr><td>'+esc(d.id)+'</td><td>'+esc(d.why)+'</td></tr>';}).join('')+'</table>':'<p class="dp-note">无排除项</p>';
     var pFilter=sec('输入','<p>完整候选（与关联匹配输出 ID/数量一致）：服务 '+P.svc.map(function(x){return x.id;}).join('/')+'（'+P.svc.length+' 项）；券 '+P.coupon.map(function(x){return x.id;}).join('/')+'（'+P.coupon.length+' 项）；商品触发 '+(P.goods.some(function(x){return x.res==='keep';})?'成立':'未成立')+'</p>')+
       sec('处理依据','<ul><li>不可推档、资格不符、事实无效、重复已购、不适用优惠、互斥、体验硬约束</li><li>启停：审核中/关闭不参与；缺必要事实→不输出相应主张</li><li>无合格候选允许不推荐；画像仅用于相关性，不一概排除</li></ul>')+
@@ -1368,18 +1376,25 @@ try{
       {g:'内容信息池',kind:'content',objs:P.content,rows:P.content.map(function(x){return ['内容信息池',esc(x.id)+' '+esc(x.label),esc(x.cond),esc(x.pri)+'｜'+esc(x.state),esc(x.src),'按需备用；关怀/辅助表达来源'];})}
     ];
     function grpStat(g){var s={pass:0,ex:0,nt:0,other:0};g.objs.forEach(function(x){var k=clsOf(g.kind,x)[0];if(k.indexOf('通过')===0||k.indexOf('已触发')===0)s.pass++;else if(k.indexOf('过滤')===0)s.ex++;else if(k.indexOf('未触发')===0)s.nt++;else s.other++;});return s;}
-    var reconHtml=groups.map(function(g){var s=grpStat(g);return mg(g.g+' · 对账（输入'+g.objs.length+'｜通过'+s.pass+'｜排除'+s.ex+'｜未触发'+s.nt+'｜备用/透传'+s.other+'）',mt(['ID/名称','值/状态','过滤结果','原因'],g.objs.map(function(x,i){var cl=clsOf(g.kind,x);return [g.rows[i][1],esc(x.cond)+'｜'+esc(x.state),cl[0],esc(cl[1])];})));}).join('');
-    function srcVals(f){var out=[],hit={};['trip','svc','biz','coupon','goods','content'].forEach(function(k){(P[k]||[]).forEach(function(x){f.src.forEach(function(s){if(s.indexOf(x.id)>=0){out.push(x.id+'='+x.cond);hit[k]=1;}});});});
+    var reconHtml=groups.map(function(g){var s=grpStat(g);return mg(g.g+' · 对账（输入'+g.objs.length+'｜通过'+s.pass+'｜排除'+s.ex+'｜未触发'+s.nt+'｜备用/未采用/透传'+s.other+'）',mt(['ID/名称','值/状态','过滤结果','原因'],g.objs.map(function(x,i){var cl=clsOf(g.kind,x);return [g.rows[i][1],esc(x.cond)+'｜'+esc(x.state),cl[0],esc(cl[1])];})));}).join('');
+    function srcVals(f){var out=[],hit={};['trip','svc','biz','coupon','goods','content'].forEach(function(k){(P[k]||[]).forEach(function(x){var re=new RegExp('(^|[^A-Za-z0-9_])'+x.id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^A-Za-z0-9_]|$)');f.src.forEach(function(s){if(re.test(s)){var v=(x.cond.indexOf(x.id+'=')===0?x.cond:x.id+'='+x.cond)+'｜'+x.state;if(out.indexOf(v)<0)out.push(v);hit[k]=1;}});});});
       var sj=f.src.join(' '),POOL_CN={trip:'行程池',svc:'服务池',biz:'业务池',coupon:'优惠池',goods:'商品池',content:'内容池'};
-      Object.keys(POOL_CN).forEach(function(k){if(sj.indexOf(POOL_CN[k])<0)return;var m=hit[k];(P[k]||[]).forEach(function(x){var hay=(x.cond||'')+' '+(x.state||'')+' '+(x.label||'');['降价','价格','库存','日期','收藏'].forEach(function(kw){if(sj.indexOf(kw)>=0&&hay.indexOf(kw)>=0){var v=x.id+'='+x.cond+'｜'+x.state;if(out.indexOf(v)<0)out.push(v);m=1;}});});if(!m)out.push(POOL_CN[k]+'相关事实=无映射/待确认');});
+      Object.keys(POOL_CN).forEach(function(k){if(sj.indexOf(POOL_CN[k])<0)return;var m=hit[k];(P[k]||[]).forEach(function(x){var hay=(x.cond||'')+' '+(x.state||'')+' '+(x.label||'')+' '+(x.src||'');['降价','价格','库存','日期','收藏'].forEach(function(kw){if(sj.indexOf(kw)>=0&&hay.indexOf(kw)>=0){var v=(x.cond.indexOf(x.id+'=')===0?x.cond:x.id+'='+x.cond)+'｜'+x.state;if(out.indexOf(v)<0)out.push(v);m=1;}});});if(!m)out.push(POOL_CN[k]+'相关事实=无映射/待确认');});
       if(sj.indexOf('画像')>=0)out.push('画像='+c.und.profile);if(sj.indexOf('场景')>=0)out.push('场景='+c.und.scene);return out.join('；')||'待核对';}
+    function availRows(id){
+      var x=P.svc.filter(function(y){return y.id===id;})[0];
+      var st=x?clsOf('svc',x)[0]:'';
+      if(!x||st.indexOf('过滤')===0||st.indexOf('未触发')===0)return {blocked:true,reason:x?x.why:'无该服务记录',rows:[]};
+      var rows=[];
+      P.biz.forEach(function(b){if(bizLinksOf(b.id).indexOf(id)>=0&&clsOf('biz',b)[0].indexOf('通过')===0)rows.push(['业务信息池',esc(b.id)+' '+esc(b.label),esc(b.pri),esc(b.cond)+'｜'+esc(b.state),'未选定·配置 join 且第4步仍有效']);});
+      return {blocked:false,reason:'',rows:rows};
+    }
     function infoView(id){
       if(id===c.rank.chosen)return slotTbl+'<p class="mi">以上为已选文案槽位（正式组合）；表达顺序：'+esc(c.express)+'。</p>';
-      var rel=[];
-      P.biz.forEach(function(x){if(bizLinksOf(x.id).indexOf(id)>=0)rel.push(['业务信息池',esc(x.id)+' '+esc(x.label),esc(x.pri),esc(x.cond),'未选定·演示关联（配置 join）']);});
-      P.coupon.forEach(function(x){var kw=CPN_KW[id]||[];if(kw.some(function(k){return x.cond.indexOf(k)>=0;}))rel.push(['优惠信息池',esc(x.id)+' '+esc(x.label),esc(x.pri),esc(x.cond)+'｜'+esc(x.state),'未选定·演示关联（适用限制文本，非正式槽位）']);});
-      if(!rel.length)return '<p class="mi">无已确认匹配信息（不编造映射/资格/槽位）。</p>';
-      return '<p class="mi">未选定，相关可用信息（演示关联，非实际文案槽位）：</p>'+mt(['所属池','信息ID/名称','倾向/优先','值/状态','采用状态'],rel);
+      var a=availRows(id);
+      if(a.blocked)return '<p class="mi">该服务第4步已'+esc(clsOf('svc',P.svc.filter(function(y){return y.id===id;})[0])[0])+'（'+esc(a.reason)+'）→ 不进入信息组合，无可用信息。</p>';
+      if(!a.rows.length)return '<p class="mi">无已确认匹配信息（不编造映射/资格/槽位；券关键词相关≠已确认适用资格，券仅经正式槽位进入选定服务）。</p>';
+      return '<p class="mi">未选定，相关可用信息（第4步仍有效 + 配置 join 确认映射，非实际文案槽位）：</p>'+mt(['所属池','信息ID/名称','倾向/优先','值/状态','采用状态'],a.rows);
     }
     var cardHtml=(c.commercial?'<div class="mcopy">'+c.frags.map(function(f,i){return '<span class="frag" data-fi="'+i+'">'+esc(f.t)+'</span>';}).join('')+'</div><p class="mi">目标服务 '+esc(c.rank.chosen)+(goodsTrig?'＋商品（商品级触发成立）':'（默认服务级，不指向商品）')+'；点击片段可溯源。</p>':'<div class="dp-na">无合格商业候选 → 不输出商业卡片、不假造商业文案。</div>')+(c.care?'<div class="mcare">💗 独立关怀：<span class="frag" data-fi="care">'+esc(c.care.text)+'</span></div>':'');
     var fragRows=c.frags.map(function(f){var role=(f.why.match(/时点|核心理由|辅助|利益点\d|事件事实|服务槽位/)||['表达片段'])[0];return [esc(f.t),role,esc(f.src.join('；')),esc(srcVals(f)),esc(f.why)+'；校验：金额/权益措辞不可改写、无事实不编造'];});
@@ -1414,8 +1429,8 @@ try{
         var st=chosen?'选中（第'+pos+'名）':(pos?'未选中（第'+pos+'名）':clsOf('svc',x)[0]);
         var vals=[];
         if(chosen){vals=(c.slots||[]).map(function(s){return s.text;});}
-        else{P.biz.forEach(function(b){if(bizLinksOf(b.id).indexOf(x.id)>=0)vals.push(b.cond);});P.coupon.forEach(function(cp){var kw=CPN_KW[x.id]||[];if(kw.some(function(k){return cp.cond.indexOf(k)>=0;}))vals.push(cp.cond);});}
-        return [esc(x.id),esc(x.label),st,vals.length?esc(vals.join('；')):'无已确认匹配信息（未选中）'];
+        else{var av=availRows(x.id);if(!av.blocked)vals=av.rows.map(function(r){return r[3];});}
+        return [esc(x.id),esc(x.label),st,chosen?esc(vals.join('；')):(vals.length?esc(vals.join('；')):(availRows(x.id).blocked?'无':'无已确认匹配信息（未选中）'))];
       }))+mi('表达顺序：'+esc(c.express)+'；备用未采用：'+esc(c.backup.join('、')||'无')+'（备用≠过滤失败）'));
     M[5]=mg('本次推荐卡片 · 最终输出（首屏）',cardHtml)+
       mg('逐段拆解 · 按原文顺序',mt(['片段原文','槽位/表达作用','来源池/模块','信息ID/值（可回查）','采用依据/事实权益校验'],fragRows))+
@@ -1428,9 +1443,9 @@ try{
       (c.commercial?'':mg('无商业卡片说明',mi('模型一合格 0 项 → 不输出商业卡片；关怀支路独立输出，来源可回查。')))+
       mg('扩展详情（独立入口，非主步）','<button class="dbtn" data-extra="fb">查看反馈 · 离线大模型 · 人工确认回流</button>');    if(idx===0){
       M[1]+=mg('V2.3 口径摘录',mi(esc(ORIG1[0]))+mi(esc(ORIG1[1]))+mi(esc(ORIG1[2]))+mi(esc(ORIG1[3])));
-      M[2]+=mg('V2.3 口径摘录',mi(esc(ORIG1[4]))+mi(esc(ORIG1[5])));
-      M[3]+=mg('V2.3 口径摘录',mi(esc(ORIG1[6])));
-      M[4]+=mg('V2.3 口径摘录',mi(esc(ORIG1[7])));
+      M[2]+=mg('V2.3 口径摘录',mi(esc(ORIG1[4])));
+      M[3]+=mg('V2.3 口径摘录',mi(esc(ORIG1[5])));
+      M[4]+=mg('V2.3 口径摘录',mi(esc(ORIG1[6]))+mi(esc(ORIG1[7])));
       M[5]+=mg('V2.3 口径摘录',mi(esc(ORIG1[8])));
     }
     S.push({t:'触发 · 本次推荐请求',lead:'为何此时推荐：本案触发事件/入口、事件与请求时间、请求主键；原始事实见下方与抽屉。',note:'触发 · '+T.type+'（临时高亮，非新增架构层）',
