@@ -1280,12 +1280,12 @@ try{
     var keepCpn=P.coupon.filter(function(x){return x.res==='keep';}).map(function(x){return x.id;}).join('/')||'无';
     var poolHtml='';Object.keys(POOL_NAMES).forEach(function(k){poolHtml+='<h4 style="margin-top:12px">'+POOL_NAMES[k]+'</h4>'+candTbl(POOL_NAMES[k],P[k]);});
     var R=RAW_EXTRA[idx];
-    var tagRows=c.und.profile.split(' · ').map(function(t){return [esc(t),'既有标签','画像接口读取（模拟）'];});
+    var tagRows=c.und.profile.split(' · ').map(function(t){return [esc(t),'既有标签（画像接口输入）','画像接口读取（模拟·输入事实）'];});
     var rawRows=P.trip.map(function(x){return [esc(x.id),esc(x.cond),esc(x.src),esc(x.state)];});
     var behRows=R.beh.map(function(b){return ['行为',esc(b),'行为日志（模拟）'];}).concat(R.orders.map(function(o){return ['订单',esc(o),'订单接口（模拟）'];})).concat([['会员属性',esc(R.member),'会员接口（模拟）']]);
     var rawPanel=sec('输入','<p>user_id='+esc(c.und.keys.user)+' · trip_id='+esc(c.und.keys.trip)+'</p><p>'+esc(c.und.trip)+'</p>')+
       sec('原始事实清单',mt(['变量/标签','值','来源','适用状态'],rawRows)+mt(['类型','内容','来源/状态'],behRows)+mt(['标签','值','来源'],tagRows))+
-      sec('处理依据','<ul><li>既有标签=画像接口已存在读取；场景/意图/画像输出=理解层下一步推断，二者区分</li><li>未知/无数据明确标注：'+esc(R.unknown.join('；')||'无')+'</li><li>不预先写推荐结论；不造真实用户信息（全部模拟/脱敏）</li></ul>')+
+      sec('处理依据','<ul><li>既有标签=画像接口已存在读取（输入事实）；场景/意图/画像输出=理解层第2步推断表达，二者区分</li><li>未知/无数据明确标注：'+esc(R.unknown.join('；')||'无')+'</li><li>不预先写推荐结论；不造真实用户信息（全部模拟/脱敏）</li></ul>')+
       sec('输出',preJ({user_id:c.und.keys.user,trip_id:c.und.keys.trip,tags:c.und.profile.split(' · '),trip_facts:P.trip.map(function(x){return x.id+'='+x.cond;}),behavior:R.beh,orders:R.orders,member:R.member,unknown:R.unknown}));
     var pUnd=sec('输入','<p>user_id='+esc(c.und.keys.user)+' · trip_id='+esc(c.und.keys.trip)+'</p><p>'+esc(c.und.trip)+'</p>')+
       sec('处理依据','<ul><li>场景识别：业务场景 × 阶段 × 触达时机（产品定口径）</li><li>用户意图：由场景 + 行程事实 + 入口行为推断</li><li>用户画像：人群 / 偏好 / 会员属性（算法建模）</li><li>三模块独立输出、关联使用，不合成一张画像</li></ul>')+
@@ -1330,7 +1330,8 @@ try{
       mg('行为 / 订单 / 会员（模拟事实）',mt(['类型','内容','来源/状态'],behRows))+
       mg('行程事实与实时事件（行程上下文池读取）',mt(['变量','值','来源','适用状态'],rawRows))+
       mg('未知 / 无数据（明确标注，不编造）',mi(esc(R.unknown.join('；')||'无')))+
-      mi('本步只列原始信息，不预写推荐结论；场景/意图/画像为下一步理解层独立输出。');
+      mi('本步只列原始信息，不预写推荐结论；场景/意图/画像为下一步理解层独立输出。')+
+      mi('既有标签=画像接口已存在的输入事实；第2步画像模块输出为基于既有标签与场景/意图的组织表达，不在本步预写、不冒充新增原始数据。');
     M[1]=mg('理解层三独立输出',mt(['模块','本次输出','依据'],[['场景识别',esc(c.und.scene),'业务场景×阶段×触达时机'],['用户意图',esc(c.und.intent),'场景+行程事实+入口行为'],['用户画像',esc(c.und.profile),'人群/偏好/会员属性']]))+
       mg('协同口径（共享事实，非机械串行）',mi(esc(SHARED[idx])))+
       mg('六池按需召回概览',mt(['供给池','候选数','代表候选与档/优先','处理结果'],Object.keys(POOL_NAMES).map(function(k){var a=P[k]||[];return [POOL_NAMES[k],String(a.length),a.slice(0,2).map(function(x){return esc(x.id)+' '+esc(x.pri);}).join('；')||'—',a.map(function(x){return RES[x.res][0];}).filter(function(v,i,arr){return arr.indexOf(v)===i;}).join('/')||'—'];})))+
@@ -1365,8 +1366,7 @@ try{
       (c.commercial?'':mg('无商业卡片说明',mi('模型一合格 0 项 → 不输出商业卡片、不假造商业文案；关怀支路独立输出：'+esc(c.care?c.care.text:'未触发')+'；来源：'+esc(c.care?c.care.src.join('、'):'—')+'。')))+
       mg('扩展详情（独立入口，非主步）','<button class="dbtn" data-extra="fb">查看反馈 · 离线大模型 · 人工确认回流</button>');
     if(idx===0){
-      M[0]+=mg('V2.3 口径摘录',mi(esc(ORIG1[0])));
-      M[1]+=mg('V2.3 口径摘录',mi(esc(ORIG1[1]))+mi(esc(ORIG1[2]))+mi(esc(ORIG1[3])));
+      M[1]+=mg('V2.3 口径摘录',mi(esc(ORIG1[0]))+mi(esc(ORIG1[1]))+mi(esc(ORIG1[2]))+mi(esc(ORIG1[3])));
       M[2]+=mg('V2.3 口径摘录',mi(esc(ORIG1[4]))+mi(esc(ORIG1[5])));
       M[3]+=mg('V2.3 口径摘录',mi(esc(ORIG1[6])));
       M[4]+=mg('V2.3 口径摘录',mi(esc(ORIG1[7])));
@@ -1441,7 +1441,7 @@ try{
     demoOn=false;stopPlay();hidePop();demobar.classList.remove('on');clearHot();mainOpen=true;
     dnote.classList.remove('on');dmain.innerHTML='';
     POOL_IDS.forEach(function(p){setExpand(p,false);});
-    closeDrawer();applyDemoLayout();
+    closeDrawer();applyDemoLayout();fit();
   }
   caseSel.addEventListener('change',function(){
     curCase=+caseSel.value;
