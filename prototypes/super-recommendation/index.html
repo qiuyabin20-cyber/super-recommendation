@@ -1269,7 +1269,41 @@ try{
    'interv=7 同时支撑画像到期、场景续费与模拟候选 8801 触发；next_trip=1 支撑续费价值表达；dept_inf=— 明确无临出行数据。',
    'companion=携老 支撑场景与独立关怀；fields=car 与 fields 含 insure_delay 同时进入 5678/1234 不可推判断；无其他合格商业事实。'
   ];
-  function mg(t,h){return '<div class="mg"><h5>'+t+'</h5>'+h+'</div>';}
+  /* ===== Issue #7 触发演示元数据（独立于 CASES，全部标注模拟；缺数据明确无记录） ===== */
+  var TRIGGER=[
+   {type:'页面访问',act:'浏览接送机页（模拟行为）',et:'请求前 2 分钟（模拟事件）',rt:'出发前 20 小时（dept_inf=20，模拟请求时钟）',note:'接送机页访问为本次请求入口；已购航延险为订单背景事实，非触发事件。'},
+   {type:'页面访问',act:'中转行程查询（模拟行为）',et:'请求前 1 分钟（模拟事件）',rt:'跨夜中转前一日（模拟请求时钟）',note:'中转查询为入口动作；transfer=1/transfertime=8 为行程背景事实。'},
+   {type:'页面访问',act:'贵宾厅页浏览（模拟）',et:'到达机场后 5 分钟（模拟事件）',rt:'距起飞 3 小时（dept_inf=3，模拟请求时钟）',note:'已到机场为位置背景事实；贵宾厅页访问为入口。'},
+   {type:'页面访问',act:'航延险产品页浏览（模拟偏好来源）',et:'请求前 3 分钟（模拟事件）',rt:'出发前 20 小时（dept_inf=20，模拟请求时钟）',note:'weather=雨 为背景事实；航班尚未延误，本案例非延误触发。'},
+   {type:'实时事件/通知',act:'航变通知点击（模拟行为）',et:'取消事件后 1 分钟（模拟事件）',rt:'取消事件后即时（模拟请求时钟）',note:'flight_status=取消 实时事件驱动本次请求；非延误场景。'},
+   {type:'页面访问',act:'行李额页浏览（模拟行为）',et:'请求前 2 分钟（模拟事件）',rt:'出发前 48 小时（dept_inf=48，模拟请求时钟）',note:'intl=1/extra_bag=0 为背景事实。'},
+   {type:'页面访问',act:'目的地酒店搜索（模拟行为）',et:'请求前 1 分钟（模拟事件）',rt:'抵达前一日（dept_inf=20，模拟请求时钟）',note:'htl_booked=0 为背景事实。'},
+   {type:'实时事件/通知',act:'降价事件推送点击（模拟）',et:'降价事件后 10 分钟（模拟事件）',rt:'出发前 72 小时（dept_inf=72，模拟请求时钟）',note:'price 500→420 为模拟降价事件；收藏关系为背景事实。'},
+   {type:'页面访问',act:'会员权益页浏览（模拟行为）',et:'请求前 2 分钟（模拟事件）',rt:'权益到期前 7 天（interv=7，模拟请求时钟）',note:'interv=7/next_trip=1 为背景事实；当前无临出行行程数据。'},
+   {type:'已配置事件',act:'行前提醒触达（出发前一天·演示已配置触达时机）',et:'出发前 20 小时（模拟已配置事件）',rt:'出发前 20 小时（dept_inf=20，模拟请求时钟）',note:'携老与已购接送机/航延险为背景事实；触达时机为演示配置，非真实埋点。'}
+  ];
+  var PKG_HEAD=['类别/所属池','信息ID/名称','实际值/条件','倾向/优先或适用状态','来源','备注/关联依据'];
+  var CPN_KW={'5678':['接送机','送机'],'1112':['住宿','中转'],'2201':['会员','贵宾'],'1234':['航延'],'4410':['行李'],'6601':['改签'],'7701':['酒店'],'8801':['续费']};
+  function bizLinksOf(id){for(var i=0;i<BIZ.length;i++){if(id===BIZ[i].id||id.indexOf(BIZ[i].id+'-')===0)return BIZ[i].links||[];}return [];}
+  function poolState(x){var s=[];if(/不可推/.test(x.pri))s.push('命中不可推档（登记事实）');if(/^(关闭|审核中)/.test(x.state))s.push('启停不可参与（'+x.state+'）');if(/未命中|不成立|不适用/.test(x.pri+'｜'+x.cond+'｜'+x.state))s.push('池内未命中/不适用');return s.length?s.join('·')+'：非候选供给':'池内命中供给（待第4步判定）';}
+  function stageTbl(title,items,kind){
+    if(!items||!items.length)return '<div class="dp-na">'+esc(title)+'：本次未使用 / 未触发</div>';
+    var h='<table><tr><th>候选</th><th>来源</th><th>条件/值</th><th>档/优先</th><th>适用状态</th><th>池内阶段状态（非最终结果）</th></tr>';
+    items.forEach(function(it){var st=kind==='svc'?poolState(it):(kind==='goods'?(it.res==='keep'?'已触发（商品级）':'未触发（商品级）'):kind==='content'?((it.res==='keep'||it.res==='core'||it.res==='aux')?'按需采用候选':'备用/未采用候选'):kind==='trip'?'事实透传':'池内登记供给（待第4步判定）');
+      h+='<tr><td><b>'+esc(it.id)+'</b> '+esc(it.label)+'</td><td>'+esc(it.src)+'</td><td>'+esc(it.cond)+'</td><td>'+esc(it.pri)+'</td><td>'+esc(it.state)+'</td><td>'+st+'</td></tr>';});
+    return h+'</table>';
+  }
+  function clsOf(kind,x){
+    if(kind==='und'||kind==='trip')return ['保留/透传','理解输出与行程事实不参与商业硬过滤；未用于表达≠过滤失败'];
+    if(kind==='goods')return x.res==='keep'?['已触发/加入',x.why]:['未触发（不入候选）',x.why];
+    if(kind==='content')return (x.res==='keep'||x.res==='core'||x.res==='aux')?['通过/采用',x.why]:['备用/未采用（非过滤失败）',x.why];
+    if(x.res==='keep'||x.res==='core'||x.res==='aux')return ['通过/保留',x.why];
+    if(x.res==='low')return kind==='coupon'?['有效/备用（较低优先未采用）',x.why]:['通过/保留（较低优先·排序未选）',x.why];
+    if(x.res==='backup')return ['有效/备用（未采用≠过滤失败）',x.why];
+    if(x.res==='nt')return ['未触发（不入候选）',x.why];
+    if(x.res==='na'&&kind==='biz'){if(/排除/.test(x.why)&&/服务|依附/.test(x.why))return ['依附服务排除·不可进入商业',x.why];return ['未采用/未命中（非硬过滤）',x.why];}
+    return ['过滤/排除',x.why];
+  }  function mg(t,h){return '<div class="mg"><h5>'+t+'</h5>'+h+'</div>';}
   function mi(t){return '<p class="mi">'+t+'</p>';}
   function mt(head,rows){return '<table><tr>'+head.map(function(x){return '<th>'+x+'</th>';}).join('')+'</tr>'+rows.map(function(r){return '<tr>'+r.map(function(x){return '<td>'+x+'</td>';}).join('')+'</tr>';}).join('')+'</table>';}
   function sub(tabs,def){return '<div class="subtabs">'+tabs.map(function(t,i){return '<button data-sub="'+i+'" class="'+(i===def?'on':'')+'">'+t[0]+'</button>';}).join('')+'</div>'+tabs.map(function(t,i){return '<div class="subpane" data-pane="'+i+'" style="display:'+(i===def?'block':'none')+'">'+t[1]+'</div>';}).join('');}
@@ -1278,7 +1312,7 @@ try{
     var P=c.pools,S=[];
     var counts=Object.keys(POOL_NAMES).map(function(k){return POOL_NAMES[k]+' '+(P[k]?P[k].length:0)+' 项';}).join(' · ');
     var keepCpn=P.coupon.filter(function(x){return x.res==='keep';}).map(function(x){return x.id;}).join('/')||'无';
-    var poolHtml='';Object.keys(POOL_NAMES).forEach(function(k){poolHtml+='<h4 style="margin-top:12px">'+POOL_NAMES[k]+'</h4>'+candTbl(POOL_NAMES[k],P[k]);});
+    var poolHtml='';Object.keys(POOL_NAMES).forEach(function(k){poolHtml+='<h4 style="margin-top:12px">'+POOL_NAMES[k]+'</h4>'+stageTbl(POOL_NAMES[k],P[k],k);});
     var R=RAW_EXTRA[idx];
     var tagRows=c.und.profile.split(' · ').map(function(t){return [esc(t),'既有标签（画像接口输入）','画像接口读取（模拟·输入事实）'];});
     var rawRows=P.trip.map(function(x){return [esc(x.id),esc(x.cond),esc(x.src),esc(x.state)];});
@@ -1292,16 +1326,16 @@ try{
       sec('输出',preJ({user_id:c.und.keys.user,trip_id:c.und.keys.trip,scene:c.und.scene,intent:c.und.intent,profile:c.und.profile}));
     var pPools=sec('输入','<p>六池配置与因子供给（模拟候选；未登记服务标注「模拟候选·待登记」）</p>'+poolHtml)+
       sec('处理依据','<ul><li>服务池四档+仲裁+硬约束；业务池权重/顺序+独立理由；优惠池资格+领取状态+池内优先</li><li>商品池商品级触发；内容池按需+池内优先；行程池事实透传+分级</li><li>池内优先与模型二全局排序共存，不重复计分</li><li>不规定六池固定执行顺序，不强制所有池参与</li></ul>')+
-      sec('输出','<p>因子供给汇总：'+esc(counts)+'；每个候选带来源/条件/状态/处理结果，交关联匹配与模型一。</p>');
-    var pFour=sec('输入',candTbl('服务候选',P.svc)+'<p class="dp-note">当前变量取值：'+esc(c.und.trip)+'</p>')+
+      sec('输出','<p>因子供给汇总：'+esc(counts)+'；每个候选带来源/条件/状态/池内阶段状态；最终过滤/排序/选中结果见第4/5/6步。</p>');
+    var pFour=sec('输入',stageTbl('服务候选（阶段视图）',P.svc,'svc')+'<p class="dp-note">当前变量取值：'+esc(c.und.trip)+'</p>')+
       sec('处理依据','<ul><li>档内多条规则取或；跨档仲裁 不可推>必推>优先推>可推</li><li>不可推一票否决；必推不能绕过事实资格或体验硬约束</li><li>全未命中→默认不推；启停：审核中/关闭不参与（演示假设逐案例标注）</li></ul>')+
-      sec('输出',candTbl('命中档结果',P.svc));
+      sec('输出',stageTbl('命中档与启停（阶段视图，非最终过滤）',P.svc,'svc')+'<p class="dp-note">最终过滤/排除见第4步对账；排序与选定见第5步。</p>');
     var pAssoc=sec('输入','<p>理解层三模块输出 + 六池因子供给：'+esc(counts)+'</p>')+
       sec('处理依据','<ul><li>user_id 串联画像/意图行为/会员权益；trip_id 串联行程事实/实时事件；service_id 串联服务规则/理由/优惠</li><li>一对多/多对多按实际归属连接；局部标识仅区分记录，不凭数组下标关联</li><li>关联匹配=供给与理解因子的关联使用，不是第四个决策模型</li></ul>')+
-      sec('输出','<p>带来源的候选服务包：</p>'+candTbl('服务候选',P.svc));
-    var pFactor=sec('输入','<p>各池关联结果（请求时实时逻辑视图）</p>'+candTbl('行程事实',P.trip)+candTbl('业务理由',P.biz)+candTbl('券资格',P.coupon))+
+      sec('输出','<p>带来源的候选服务包（阶段视图）：</p>'+stageTbl('服务候选',P.svc,'svc'));
+    var pFactor=sec('输入','<p>各池关联结果（请求时实时逻辑视图·阶段状态，不含最终过滤/排序）</p>'+stageTbl('行程事实',P.trip,'trip')+stageTbl('业务理由',P.biz,'biz')+stageTbl('券资格',P.coupon,'coupon'))+
       sec('处理依据','<ul><li>因子=事实+规则/优先+版本号；badcase 可按版本归因、可回滚</li><li>可享拆「已持有/有资格」两个事实字段；关联层只透传不筛选</li><li>金额与权益措辞不允许下游改写</li></ul>')+
-      sec('输出',preJ({trip_id:c.und.keys.trip,user_id:c.und.keys.user,关联输出_完整候选包:{service_candidates:P.svc.map(function(x){return{service_id:x.id,命中与处理:RES[x.res][0],适用状态:x.state};}),coupon_candidates:P.coupon.map(function(x){return{券id:x.id,命中与处理:RES[x.res][0],适用状态:x.state};}),goods_trigger:P.goods.some(function(x){return x.res==='keep';})},factor_version:'demo-v1'})+'<p class="dp-note">关联匹配交付完整候选包（服务 '+P.svc.length+' 项 / 券 '+P.coupon.length+' 项，含各候选事实与规则命中状态），原样送模型一；删除/排除是模型一的职责，不在关联阶段预删。</p>');
+      sec('输出',preJ({trip_id:c.und.keys.trip,user_id:c.und.keys.user,关联输出_完整候选包:{service_candidates:P.svc.map(function(x){return{service_id:x.id,档:x.pri,适用状态:x.state,池内阶段状态:poolState(x)};}),coupon_candidates:P.coupon.map(function(x){return{券id:x.id,适用状态:x.state,资格状态:x.state};}),goods_trigger:P.goods.some(function(x){return x.res==='keep';})},factor_version:'demo-v1'})+'<p class="dp-note">关联匹配交付完整候选包（服务 '+P.svc.length+' 项 / 券 '+P.coupon.length+' 项，含各候选事实与规则命中状态），原样送模型一；删除/排除是模型一的职责，不在关联阶段预删。</p>');
     var dropTbl=c.drops.length?'<table><tr><th>候选</th><th>排除依据</th></tr>'+c.drops.map(function(d){return '<tr><td>'+esc(d.id)+'</td><td>'+esc(d.why)+'</td></tr>';}).join('')+'</table>':'<p class="dp-note">无排除项</p>';
     var pFilter=sec('输入','<p>完整候选（与关联匹配输出 ID/数量一致）：服务 '+P.svc.map(function(x){return x.id;}).join('/')+'（'+P.svc.length+' 项）；券 '+P.coupon.map(function(x){return x.id;}).join('/')+'（'+P.coupon.length+' 项）；商品触发 '+(P.goods.some(function(x){return x.res==='keep';})?'成立':'未成立')+'</p>')+
       sec('处理依据','<ul><li>不可推档、资格不符、事实无效、重复已购、不适用优惠、互斥、体验硬约束</li><li>启停：审核中/关闭不参与；缺必要事实→不输出相应主张</li><li>无合格候选允许不推荐；画像仅用于相关性，不一概排除</li></ul>')+
@@ -1316,77 +1350,119 @@ try{
       sec('输出',c.commercial?slotTbl+'<p class="dp-note">备用未采用：'+esc(c.backup.join('、')||'无')+'；表达顺序：'+esc(c.express)+'</p>':'<div class="dp-na">不适用（无选定服务）</div>');
     var copyHtml=c.commercial?'<div class="dpcopy">'+c.frags.map(function(f,i){return '<span class="frag" data-fi="'+i+'">'+esc(f.t)+'</span>';}).join('')+'</div><p class="dp-note">点击文案片段：溯源供给池/因子与模型二选择理由，并可定位画布节点。</p>':'<div class="dp-na">本案例无商业卡片：无合格商业服务，不假造商业文案。</div>';
     var careHtml=c.care?'<div class="dpcare">💗 独立关怀：<span class="frag" data-fi="care">'+esc(c.care.text)+'</span></div><p class="dp-note">关怀支路独立·非阻塞·不夹带商业；点击片段溯源行程/场景/内容来源。</p>':'<div class="dp-na">本次未触发独立关怀。</div>';
-    var pCopy=sec('输入',c.commercial?slotTbl:'<p>无商业信息包（模型一无合格候选）</p>')+
+    var pCopy=copyHtml+careHtml+sec('输入',c.commercial?slotTbl:'<p>无商业信息包（模型一无合格候选）</p>')+
       sec('处理依据','<ul><li>人工配置槽位/模板/语气/长度/顺序 + 事实/权益/措辞校验</li><li>无事实不编造；缺失槽位跳过或已认可兜底</li><li>线上不调用大模型实时写文案或决策</li><li>关怀支路与商业决策解耦</li></ul>')+
-      sec('输出',copyHtml+careHtml);
+      sec('输出','<p class="dp-note">最终卡片与逐段拆解见主展示首屏；片段可点击溯源到池/因子与画布节点。</p>');
     curFB=sec('输入','<p>可回溯记录：候选 '+P.svc.map(function(x){return x.id;}).join('/')+' · 命中规则与档 · 排序 '+esc(c.rank.order.map(function(o){return o.id+' 第'+o.pos;}).join('、')||'不适用')+' · 文案片段来源（上一步可点击溯源）</p>')+
       sec('处理依据','<ul><li>离线大模型：据场景覆盖、策略命中、失败案例与文案样本建议调整因子关联/过滤/排序/权重/文案模板</li><li>不在线决策、不在线写文案、不允许自行上线规则</li><li>人工审核确认 → 配置回六池与三模型 → 留痕/版本/可回滚</li></ul>')+
       sec('输出','<p>演示建议（模拟）：'+esc(c.offline)+'</p><p class="dp-note">未确认的建议不生效；确认后才配置回对应池与模型。</p>')+(idx===0?sec('V2.3 口径摘录',mi(esc(ORIG1[9]))):'');
     var goodsNa=P.goods.filter(function(x){return x.res==='nt';}).map(function(x){return x.id+' '+x.label;}).join('、')||'无';
     var contentNa=P.content.filter(function(x){return x.res==='na'||x.res==='backup';}).map(function(x){return x.id+'('+RES[x.res][0]+')';}).join('、')||'无';
     var M=[];
-    M[0]=mg('身份与主键',mi('user_id='+esc(c.und.keys.user)+'（模拟） · trip_id='+esc(c.und.keys.trip)+'（本次请求适用）'))+
-      mg('既有标签（画像接口读取，非本步推断）',mt(['标签','值','来源'],tagRows))+
-      mg('行为 / 订单 / 会员（模拟事实）',mt(['类型','内容','来源/状态'],behRows))+
-      mg('行程事实与实时事件（行程上下文池读取）',mt(['变量','值','来源','适用状态'],rawRows))+
-      mg('未知 / 无数据（明确标注，不编造）',mi(esc(R.unknown.join('；')||'无')))+
-      mi('本步只列原始信息，不预写推荐结论；场景/意图/画像为下一步理解层独立输出。')+
-      mi('既有标签=画像接口已存在的输入事实；第2步画像模块输出为基于既有标签与场景/意图的组织表达，不在本步预写、不冒充新增原始数据。');
-    M[1]=mg('理解层三独立输出',mt(['模块','本次输出','依据'],[['场景识别',esc(c.und.scene),'业务场景×阶段×触达时机'],['用户意图',esc(c.und.intent),'场景+行程事实+入口行为'],['用户画像',esc(c.und.profile),'人群/偏好/会员属性']]))+
+    var T=TRIGGER[idx];
+    var bgBeh=R.beh.filter(function(b){return b!==T.act;});
+    var trigTbl=mt(['触发类型','具体页面/动作/事件','事件时间（模拟）','请求时间（模拟）','请求主键'],[[esc(T.type),esc(T.act),esc(T.et),esc(T.rt),'user_id='+esc(c.und.keys.user)+' · trip_id='+esc(c.und.keys.trip)]]);
+    var trigPanel=sec('本次触发（模拟事件，非真实埋点）',trigTbl)+sec('触发与背景区分',mi(esc(T.note))+mi('背景行为：'+esc(bgBeh.join('；')||'无')))+rawPanel;
+    var goodsTrig=P.goods.some(function(x){return x.res==='keep';});
+    var groups=[
+      {g:'理解层 · 场景识别',kind:'und',objs:[{id:'场景识别',cond:c.und.scene,state:'独立输出',src:'理解层模块',res:'keep',why:'产品口径输出'}],rows:[['理解层','场景识别',esc(c.und.scene),'独立输出','理解层模块','与意图/画像关联使用；共享行程事实']]},
+      {g:'理解层 · 用户意图',kind:'und',objs:[{id:'用户意图',cond:c.und.intent,state:'独立输出',src:'理解层模块',res:'keep',why:'场景+事实+入口行为'}],rows:[['理解层','用户意图',esc(c.und.intent),'独立输出','理解层模块','入口行为：'+esc(T.act)]]},
+      {g:'理解层 · 用户画像',kind:'und',objs:[{id:'用户画像',cond:c.und.profile,state:'组织表达',src:'理解层模块',res:'keep',why:'基于既有标签'}],rows:[['理解层','用户画像',esc(c.und.profile),'组织表达（非新增原始数据）','理解层模块','基于既有标签+场景/意图']]},
+      {g:'行程上下文池',kind:'trip',objs:P.trip,rows:P.trip.map(function(x){return ['行程上下文池',esc(x.id),esc(x.cond),esc(x.state),esc(x.src),'事实透传；trip_id 串联；共享给场景/服务/业务'];})},
+      {g:'服务信息池',kind:'svc',objs:P.svc,rows:P.svc.map(function(x){return ['服务信息池',esc(x.id)+' '+esc(x.label),esc(x.cond),esc(x.pri)+'｜'+esc(x.state),esc(x.src),'service_id 候选；档内OR/跨档仲裁见第2步；最终过滤第4步'];})},
+      {g:'业务信息池',kind:'biz',objs:P.biz,rows:P.biz.map(function(x){var lk=bizLinksOf(x.id);return ['业务信息池',esc(x.id)+' '+esc(x.label),esc(x.cond),esc(x.pri)+'｜'+esc(x.state),esc(x.src),lk.length?'join 服务：'+lk.join('/'):'无映射/待确认'];})},
+      {g:'优惠信息池',kind:'coupon',objs:P.coupon,rows:P.coupon.map(function(x){return ['优惠信息池',esc(x.id)+' '+esc(x.label),esc(x.cond),esc(x.pri)+'｜'+esc(x.state),esc(x.src),'关联依据：适用限制文本；服务映射演示标注'];})},
+      {g:'商品信息池',kind:'goods',objs:P.goods,rows:P.goods.map(function(x){return ['商品信息池',esc(x.id)+' '+esc(x.label),esc(x.cond),(x.res==='keep'?'已触发':'未触发')+'｜'+esc(x.state),esc(x.src),'商品级触发才加入；归类见第4步'];})},
+      {g:'内容信息池',kind:'content',objs:P.content,rows:P.content.map(function(x){return ['内容信息池',esc(x.id)+' '+esc(x.label),esc(x.cond),esc(x.pri)+'｜'+esc(x.state),esc(x.src),'按需备用；关怀/辅助表达来源'];})}
+    ];
+    function grpStat(g){var s={pass:0,ex:0,nt:0,other:0};g.objs.forEach(function(x){var k=clsOf(g.kind,x)[0];if(k.indexOf('通过')===0||k.indexOf('已触发')===0)s.pass++;else if(k.indexOf('过滤')===0)s.ex++;else if(k.indexOf('未触发')===0)s.nt++;else s.other++;});return s;}
+    var reconHtml=groups.map(function(g){var s=grpStat(g);return mg(g.g+' · 对账（输入'+g.objs.length+'｜通过'+s.pass+'｜排除'+s.ex+'｜未触发'+s.nt+'｜备用/未采用/透传'+s.other+'）',mt(['ID/名称','值/状态','过滤结果','原因'],g.objs.map(function(x,i){var cl=clsOf(g.kind,x);return [g.rows[i][1],esc(x.cond)+'｜'+esc(x.state),cl[0],esc(cl[1])];})));}).join('');
+    function srcVals(f){var out=[],hit={};['trip','svc','biz','coupon','goods','content'].forEach(function(k){(P[k]||[]).forEach(function(x){var re=new RegExp('(^|[^A-Za-z0-9_])'+x.id.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^A-Za-z0-9_]|$)');f.src.forEach(function(s){if(re.test(s)){var v=(x.cond.indexOf(x.id+'=')===0?x.cond:x.id+'='+x.cond)+'｜'+x.state;if(out.indexOf(v)<0)out.push(v);hit[k]=1;}});});});
+      var sj=f.src.join(' '),POOL_CN={trip:'行程池',svc:'服务池',biz:'业务池',coupon:'优惠池',goods:'商品池',content:'内容池'};
+      Object.keys(POOL_CN).forEach(function(k){if(sj.indexOf(POOL_CN[k])<0)return;var m=hit[k];(P[k]||[]).forEach(function(x){var hay=(x.cond||'')+' '+(x.state||'')+' '+(x.label||'')+' '+(x.src||'');['降价','价格','库存','日期','收藏'].forEach(function(kw){if(sj.indexOf(kw)>=0&&hay.indexOf(kw)>=0){var v=(x.cond.indexOf(x.id+'=')===0?x.cond:x.id+'='+x.cond)+'｜'+x.state;if(out.indexOf(v)<0)out.push(v);m=1;}});});if(!m)out.push(POOL_CN[k]+'相关事实=无映射/待确认');});
+      if(sj.indexOf('画像')>=0)out.push('画像='+c.und.profile);if(sj.indexOf('场景')>=0)out.push('场景='+c.und.scene);return out.join('；')||'待核对';}
+    function availRows(id){
+      var x=P.svc.filter(function(y){return y.id===id;})[0];
+      var st=x?clsOf('svc',x)[0]:'';
+      if(!x||st.indexOf('过滤')===0||st.indexOf('未触发')===0)return {blocked:true,reason:x?x.why:'无该服务记录',rows:[]};
+      var rows=[];
+      P.biz.forEach(function(b){if(bizLinksOf(b.id).indexOf(id)>=0&&clsOf('biz',b)[0].indexOf('通过')===0)rows.push(['业务信息池',esc(b.id)+' '+esc(b.label),esc(b.pri),esc(b.cond)+'｜'+esc(b.state),'未选定·配置 join 且第4步仍有效']);});
+      return {blocked:false,reason:'',rows:rows};
+    }
+    function infoView(id){
+      if(id===c.rank.chosen)return slotTbl+'<p class="mi">以上为已选文案槽位（正式组合）；表达顺序：'+esc(c.express)+'。</p>';
+      var a=availRows(id);
+      if(a.blocked)return '<p class="mi">该服务第4步已'+esc(clsOf('svc',P.svc.filter(function(y){return y.id===id;})[0])[0])+'（'+esc(a.reason)+'）→ 不进入信息组合，无可用信息。</p>';
+      if(!a.rows.length)return '<p class="mi">无已确认匹配信息（不编造映射/资格/槽位；券关键词相关≠已确认适用资格，券仅经正式槽位进入选定服务）。</p>';
+      return '<p class="mi">未选定，相关可用信息（第4步仍有效 + 配置 join 确认映射，非实际文案槽位）：</p>'+mt(['所属池','信息ID/名称','倾向/优先','值/状态','采用状态'],a.rows);
+    }
+    var cardHtml=(c.commercial?'<div class="mcopy">'+c.frags.map(function(f,i){return '<span class="frag" data-fi="'+i+'">'+esc(f.t)+'</span>';}).join('')+'</div><p class="mi">目标服务 '+esc(c.rank.chosen)+(goodsTrig?'＋商品（商品级触发成立）':'（默认服务级，不指向商品）')+'；点击片段可溯源。</p>':'<div class="dp-na">无合格商业候选 → 不输出商业卡片、不假造商业文案。</div>')+(c.care?'<div class="mcare">💗 独立关怀：<span class="frag" data-fi="care">'+esc(c.care.text)+'</span></div>':'');
+    var fragRows=c.frags.map(function(f){var role=(f.why.match(/时点|核心理由|辅助|利益点\d|事件事实|服务槽位/)||['表达片段'])[0];return [esc(f.t),role,esc(f.src.join('；')),esc(srcVals(f)),esc(f.why)+'；校验：金额/权益措辞不可改写、无事实不编造'];});
+    if(c.care)fragRows.push([esc(c.care.text),'独立关怀（非阻塞·不夹带商业）',esc(c.care.src.join('；')),esc(srcVals(c.care)),esc(c.care.why||'关怀支路独立输出')]);
+    M[0]=mg('本次触发 · 为何此时推荐（模拟事件，非真实埋点）',trigTbl)+
+      mg('触发事件 vs 此前已知背景',mi('触发：'+esc(T.act)+'（'+esc(T.et)+'）。'+esc(T.note))+mi('背景行为：'+esc(bgBeh.join('；')||'无')+'；订单：'+esc(R.orders.join('；'))+'；会员：'+esc(R.member)))+
+      mg('可读取原始事实与未知项（首屏摘要）',mi('行程事实 '+P.trip.length+' 项 · 既有标签 '+tagRows.length+' 项 · 行为/订单/会员 '+behRows.length+' 行；未知/无数据：'+esc(R.unknown.join('；')||'无')))+
+      mg('原始事实清单（可读详情，非首屏重点）',mt(['变量/标签','值','来源','适用状态'],rawRows)+mt(['类型','内容','来源/状态'],behRows)+mt(['标签','值','来源'],tagRows))+
+      mi('本步不展示理解层输出/候选/过滤/推荐结论；场景/意图/画像为第2步独立输出；既有标签=画像接口输入事实。');
+    M[1]=mg('场景识别 · 独立工作',mi('读取：业务场景配置+行程事实+触达时机；共享：dept_inf/companion 等与行程池/服务池/业务池同源')+mt(['本案输出','依据','交互共享'],[[esc(c.und.scene),'业务场景×阶段×触达时机','输出给意图与关联匹配；三模块不合成单一画像']]))+
+      mg('用户意图 · 独立工作',mi('读取：场景输出+行程事实+入口行为（'+esc(T.act)+'）')+mt(['本案输出','依据','交互共享'],[[esc(c.und.intent),'场景+行程事实+入口行为','输出给关联匹配与模型二相关性']]))+
+      mg('用户画像 · 独立工作',mi('读取：既有标签（画像接口输入）+会员属性；输出为组织表达，非新增原始数据')+mt(['本案输出','依据','交互共享'],[[esc(c.und.profile),'人群/偏好/会员属性','输出给关怀/表达与会员权益关联']]))+
+      mg('行程上下文池 · 事实输出',mi('读取：行程接口+实时事件；依据：事实透传分级；共享：trip_id 全链路同源')+mt(['变量','值','来源','适用状态'],rawRows))+
+      mg('服务信息池 · 池内命中供给',mi('读取：理解三输出+行程事实；依据：四档档内OR+跨档仲裁+启停；共享：service_id 候选给关联/模型一')+mt(['服务','条件表达式','命中档/资格','启停','池内状态'],P.svc.map(function(x){return [esc(x.id)+' '+esc(x.label),esc(x.cond),esc(x.pri),esc(x.state),poolState(x)];})))+
+      mg('业务信息池 · 理由与权重供给',mi('读取：场景输出；依据：权重/顺序+独立推荐理由；共享：配置 links join 服务')+mt(['业务','推荐理由','权重','状态','join 服务'],P.biz.map(function(x){var lk=bizLinksOf(x.id);return [esc(x.id)+' '+esc(x.label),esc(x.cond),esc(x.pri),esc(x.state),lk.join('/')||'无映射/待确认'];})))+
+      mg('优惠信息池 · 资格与领取供给',mi('读取：会员属性+订单事实+service 候选；依据：资格/领取状态/池内优先')+mt(['券','适用限制','池内优先','资格/领取状态'],P.coupon.map(function(x){return [esc(x.id)+' '+esc(x.label),esc(x.cond),esc(x.pri),esc(x.state)];})))+
+      mg('商品信息池 · 触发判定',mi(goodsTrig?'已触发：商品级场景成立，加入并下钻（第4步归类）':'未触发：无商品级场景，不加入（明确标注，非过滤失败）')+mt(['商品','条件','触发状态','来源'],P.goods.map(function(x){return [esc(x.id)+' '+esc(x.label),esc(x.cond),x.res==='keep'?'已触发':'未触发',esc(x.src)];})))+
+      mg('内容信息池 · 按需备用',mi('读取：场景/关怀配置；依据：池内优先；备用≠过滤失败')+mt(['内容','条件','优先/状态','来源'],P.content.map(function(x){return [esc(x.id)+' '+esc(x.label),esc(x.cond),esc(x.pri)+'｜'+esc(x.state),esc(x.src)];})))+
       mg('协同口径（共享事实，非机械串行）',mi(esc(SHARED[idx])))+
-      mg('六池按需召回概览',mt(['供给池','候选数','代表候选与档/优先','处理结果'],Object.keys(POOL_NAMES).map(function(k){var a=P[k]||[];return [POOL_NAMES[k],String(a.length),a.slice(0,2).map(function(x){return esc(x.id)+' '+esc(x.pri);}).join('；')||'—',a.map(function(x){return RES[x.res][0];}).filter(function(v,i,arr){return arr.indexOf(v)===i;}).join('/')||'—'];})))+
-      mg('服务池四档匹配要点（档内OR·跨档仲裁）',mt(['服务','命中档','条件表达式','结果'],P.svc.map(function(x){return [esc(x.id)+' '+esc(x.label),esc(x.pri),esc(x.cond),RES[x.res][0]];})))+
-      mg('未触发 / 未使用（明确显示）',mi('商品未触发：'+esc(goodsNa)+'；内容未采用/备用：'+esc(contentNa)))+
-      mi('不规定六池固定执行顺序、不强制所有池参与；右侧详情可按池展开/切换查看全量加工。');
-    M[2]=mg('三主键串联',mi('user_id 串联画像/意图行为/会员权益；trip_id 串联行程事实/实时事件；service_id 来源于候选服务（不要求输入时已确定），串联服务规则/理由/优惠'))+
-      mg('完整候选包 · 服务（'+P.svc.length+' 项，不预排除）',mt(['service_id','候选','来源','命中与处理','适用状态'],P.svc.map(function(x){return [esc(x.id),esc(x.label),esc(x.src),RES[x.res][0],esc(x.state)];})))+
-      mg('完整候选包 · 优惠（'+P.coupon.length+' 项）',mt(['券id','命中与处理','适用状态'],P.coupon.map(function(x){return [esc(x.id),RES[x.res][0],esc(x.state)];})))+
-      mg('商品触发与内容',mi('商品触发：'+(P.goods.some(function(x){return x.res==='keep';})?'成立（加入并下钻）':'未成立（不加入）')+'；内容按需备用，不强制塞入'))+
-      mi('关联匹配只做串联与透传，不提前做模型一的排除；排除统一在下一步执行，候选不会"先删再出现"。');
-    M[3]=mg('输入（与关联输出 ID/数量一致）',mi('服务 '+P.svc.map(function(x){return x.id;}).join('/')+'（'+P.svc.length+' 项）；券 '+P.coupon.map(function(x){return x.id;}).join('/')+'（'+P.coupon.length+' 项）；商品触发 '+(P.goods.some(function(x){return x.res==='keep';})?'成立':'未成立')))+
-      mg('合格服务（'+c.pass.length+' 项）',c.pass.length?mt(['服务','命中档/资格','保留原因'],c.pass.map(function(id){var x=P.svc.filter(function(y){return y.id===id;})[0];return [esc(id),esc(x.pri),esc(x.why)];})):'<div class="dp-na">无合格商业服务 → 允许不推荐（本案例仅独立关怀）</div>')+
-      mg('排除服务（逐项原因）',mt(['服务','排除原因'],c.drops.map(function(d){return [esc(d.id),esc(d.why)];})))+
-      mg('可用信息',mi('券 '+esc(keepCpn)+'；商品 '+(P.goods.some(function(x){return x.res==='keep';})?'加入':'不加入')+'；体验硬约束与疲劳度校验通过'))+
-      mg('逐候选判定回顾',mt(['候选','适用状态','一句话原因'],P.svc.map(function(x){return [esc(x.id)+' '+esc(x.label),esc(x.state),esc(x.why)];})))+
-      mg('券适用明细',mt(['券','状态','原因'],P.coupon.map(function(x){return [esc(x.id),esc(x.state),esc(x.why)];})));
-    M[4]=mg('A · 服务排序（为何第1/第2、选定哪项）',c.commercial?orderTbl+'<p class="mi">选定 <b>'+esc(c.rank.chosen)+'</b>：'+esc(c.rank.why)+'</p>':'<div class="dp-na">不适用：模型一无合格商业候选，服务排序不执行</div><p class="mi">原因：模型一合格 '+c.pass.length+' 项（排除原因见上一步逐项表）；A 只排序合格服务，无合格→不执行，不新增模型或主步。</p>')+
-      mg('池内优先与全局排序',mi('池内优先/档：'+P.svc.map(function(x){return esc(x.id)+'='+esc(x.pri);}).join('；')+'；与全局排序共存、不重复计分，不强制固定计分公式。'))+
-      mg('B · 信息组合排序（围绕选定服务）',c.commercial?slotTbl+'<p class="mi">未采用：'+esc(c.backup.join('、')||'无')+'（备用≠过滤失败）</p>':'<div class="dp-na">不适用：无选定服务，信息组合不执行</div><p class="mi">本案例仅独立关怀输出：'+esc(c.care?c.care.text:'未触发关怀')+'；关怀来源：'+esc(c.care?c.care.src.join('、'):'—')+'；不假造商业信息包。</p>')+
-      mg('有限信息与表达顺序',mi('表达顺序：'+esc(c.express)+'；仅选中槽位进文案，备用未采用≠过滤失败，不要求全塞进文案。'));
-    M[5]=mg('槽位 → 信息对应',c.commercial?slotTbl:'<div class="dp-na">无商业信息包（模型一无合格候选）</div>')+
-      mg('表达顺序与事实/权益校验',mi('表达顺序：'+esc(c.express))+mi('校验：'+(c.commercial?c.slots.map(function(s){return esc(s.slot)+'='+esc(s.why);}).join('；'):'无商业主张不校验券/权益')+'；金额与权益措辞不允许下游改写；无事实不编造'))+
-      mg('最终文案（目标服务 '+esc(c.rank.chosen||'无')+'）',c.commercial?'<div class="mcopy">'+c.frags.map(function(f,i){return '<span class="frag" data-fi="'+i+'">'+esc(f.t)+'</span>';}).join('')+'</div><p class="mi">点击片段可溯源来源与选择依据；卡片关联服务 '+esc(c.rank.chosen)+(P.goods.some(function(x){return x.res==='keep';})?'，商品级触发成立→指向商品':'，默认服务级不指向商品')+'。</p>':'<div class="dp-na">不推荐商业服务：无合格商业候选，不假造商业文案。</div>')+
-      (c.care?mg('独立关怀（非阻塞·不夹带商业）','<div class="mcare">💗 <span class="frag" data-fi="care">'+esc(c.care.text)+'</span></div>'):'')+
-      mg('事实/权益校验清单',mt(['校验项','本次结果'],[
+      mi('分层口径：本步仅池内命中/供给状态；CASES.res/why 为第4/5步结果，不在此提前决策；不规定九组固定串行、不强制所有池参与、同一事实不重复计分；右侧抽屉保留全量输入/依据/输出与原四档匹配。');
+    M[2]=mg('关联路径 · 三主键',mi('user_id='+esc(c.und.keys.user)+' 串联画像/意图行为/会员权益；trip_id='+esc(c.und.keys.trip)+' 串联行程事实/实时事件；service_id 来源于候选服务（输入时尚未确定），串联服务规则/业务理由/优惠；行程/画像不强绑定服务；不确定关系标「无映射/待确认」，不按数组位置强配'))+
+      groups.map(function(g){return mg(g.g+'（'+g.rows.length+' 项，全量逐条）',mt(PKG_HEAD,g.rows));}).join('')+
+      mi('候选包不提前淘汰：未触发/不适用仅标池状态；后续要排除的项全在包内，第4步按同一分类逐条归类；同一事实复用留痕（共享口径见第2步），不重复造数。');
+    M[3]=mg('模型一过滤逻辑（简示）',mi('硬约束/重复已购/资格不符/事实无效/启停（审核中·关闭不参与）/适用限制/互斥；不可推一票否决；必推不绕过事实资格与体验硬约束；全未命中默认不推；无合格候选允许不推荐'))+
+      reconHtml+
+      mi('对账口径：与第3步完全相同分类顺序与 ID/条数；每记录有且仅有一次归类；备用/排序未选/未触发≠过滤失败；理解输出与行程事实保留/透传；案例10无合格商业服务但关怀可独立输出；逐项硬约束证据见右抽屉。');
+    M[4]=mg('排序逻辑 · A/B 同一模型两阶段',mi('A 服务排序：场景/意图/画像关联+供给档位+池内优先+人工权重/显式顺序+相关性；B 信息组合：围绕选定服务选核心理由/辅助理由/利益点与表达先后，去重冲突+信息上限；不虚构量化分数/算法公式/新规则'))+
+      (c.commercial?c.rank.order.map(function(o){var x=P.svc.filter(function(y){return y.id===o.id;})[0];return mg('第'+o.pos+'名 · '+esc(o.id)+' '+esc(x.label)+'（'+esc(x.pri)+'）',mi('排序理由：'+esc(o.why))+infoView(o.id));}).join(''):mg('不执行商业排序与信息组合',mi('模型一合格 0 项 → A/B 不执行；独立关怀不参加商业排名：'+esc(c.care?c.care.text:'未触发')+'；来源：'+esc(c.care?c.care.src.join('、'):'—')))+P.svc.map(function(x){return mg('服务 '+esc(x.id)+' '+esc(x.label)+' · 非排名信息视图（未选定）',infoView(x.id));}).join(''))+
+      mg('可选服务 × 选中字段汇总表',mt(['可选服务ID','可选服务','选中状态','选中字段（多字段用分号隔开）'],P.svc.map(function(x){
+        var pos=null;c.rank.order.forEach(function(o){if(o.id===x.id)pos=o.pos;});
+        var chosen=x.id===c.rank.chosen;
+        var st=chosen?'选中（第'+pos+'名）':(pos?'未选中（第'+pos+'名）':clsOf('svc',x)[0]);
+        var vals=[];
+        if(chosen){vals=(c.slots||[]).map(function(s){return s.text;});}
+        else{var av=availRows(x.id);if(!av.blocked)vals=av.rows.map(function(r){return r[3];});}
+        return [esc(x.id),esc(x.label),st,chosen?esc(vals.join('；')):(vals.length?esc(vals.join('；')):(availRows(x.id).blocked?'无':'无已确认匹配信息（未选中）'))];
+      }))+mi('表达顺序：'+esc(c.express)+'；备用未采用：'+esc(c.backup.join('、')||'无')+'（备用≠过滤失败）'));
+    M[5]=mg('本次推荐卡片 · 最终输出（首屏）',cardHtml)+
+      mg('逐段拆解 · 按原文顺序',mt(['片段原文','槽位/表达作用','来源池/模块','信息ID/值（可回查）','采用依据/事实权益校验'],fragRows))+
+      mg('表达顺序/模板配置/校验',mi('表达顺序：'+esc(c.express))+mt(['校验项','本次结果'],[
         ['券可领取/资格',keepCpn==='无'?'无适用券，不主张利益点':esc(keepCpn)+' 可领取/资格成立'],
         ['金额与权益措辞','不允许下游改写（券金额/商品价格以来源事实为准）'],
         ['无事实不编造','缺失槽位跳过或已认可兜底'],
         ['关怀独立性',c.care?'独立支路输出，不夹带商业':'本次未触发'],
         ['在线大模型','不调用实时写文案或决策']]))+
-      (c.commercial?'':mg('无商业卡片说明',mi('模型一合格 0 项 → 不输出商业卡片、不假造商业文案；关怀支路独立输出：'+esc(c.care?c.care.text:'未触发')+'；来源：'+esc(c.care?c.care.src.join('、'):'—')+'。')))+
-      mg('扩展详情（独立入口，非主步）','<button class="dbtn" data-extra="fb">查看反馈 · 离线大模型 · 人工确认回流</button>');
-    if(idx===0){
+      (c.commercial?'':mg('无商业卡片说明',mi('模型一合格 0 项 → 不输出商业卡片；关怀支路独立输出，来源可回查。')))+
+      mg('扩展详情（独立入口，非主步）','<button class="dbtn" data-extra="fb">查看反馈 · 离线大模型 · 人工确认回流</button>');    if(idx===0){
       M[1]+=mg('V2.3 口径摘录',mi(esc(ORIG1[0]))+mi(esc(ORIG1[1]))+mi(esc(ORIG1[2]))+mi(esc(ORIG1[3])));
-      M[2]+=mg('V2.3 口径摘录',mi(esc(ORIG1[4]))+mi(esc(ORIG1[5])));
-      M[3]+=mg('V2.3 口径摘录',mi(esc(ORIG1[6])));
-      M[4]+=mg('V2.3 口径摘录',mi(esc(ORIG1[7])));
+      M[2]+=mg('V2.3 口径摘录',mi(esc(ORIG1[4])));
+      M[3]+=mg('V2.3 口径摘录',mi(esc(ORIG1[5])));
+      M[4]+=mg('V2.3 口径摘录',mi(esc(ORIG1[6]))+mi(esc(ORIG1[7])));
       M[5]+=mg('V2.3 口径摘录',mi(esc(ORIG1[8])));
     }
-    S.push({t:'用户原始信息与标签',lead:'请求进入：列本次模拟用户可取得的原始事实/标签/行为/事件，不预写结论。',note:'演示入口 · 用户原始信息（临时高亮，非新增架构层）',
-      n:['n-scene','n-intent','n-profile','n-trip'],e:['e-bus-trip'],main:M[0],panel:rawPanel});
-    S.push({t:'用户理解 × 六池协同工作',lead:'三理解独立输出 + 六池按需召回同屏呈现；共享事实协同，非机械串行。',note:'理解层 × 六池协同召回（临时高亮）',
+    S.push({t:'触发 · 本次推荐请求',lead:'为何此时推荐：本案触发事件/入口、事件与请求时间、请求主键；原始事实见下方与抽屉。',note:'触发 · '+T.type+'（临时高亮，非新增架构层）',
+      n:['n-scene','n-intent','n-profile','n-trip'],e:['e-bus-trip'],main:M[0],panel:trigPanel});
+    S.push({t:'理解层 × 六池协同 · 九模块逐组输出',lead:'三理解+六池九个独立分组各自读取/依据/共享/本案实际输出；按需协同，非固定串行。',note:'理解层 × 六池协同召回（临时高亮）',
       n:['n-scene','n-intent','n-profile','n-svc','n-biz','n-coupon','n-goods','n-content','n-trip'],e:['e-scene-bus','e-intent-bus','e-profile-bus','e-bus-svc','e-bus-biz','e-bus-coupon','e-bus-goods','e-bus-content','e-bus-trip'],expand:'all',
       main:M[1],panel:sub([['六池全量召回',pPools],['服务四档匹配',pFour],['理解三模块',pUnd]],0)});
-    S.push({t:'关联匹配 · 完整候选包',lead:'按 user_id/trip_id/service_id 串联理解输出与供给因子，形成可追溯完整候选包。',note:'关联匹配 · 三主键串联（临时高亮）',
+    S.push({t:'关联匹配 · 完整候选包（全量逐条）',lead:'固定分类顺序：三理解输出+六池全量因子/候选逐条可见；三主键关联路径与无映射标注。',note:'关联匹配 · 三主键串联（临时高亮）',
       n:['n-match','n-svc-c3','n-biz-c3','n-coupon-c3','n-goods-c3','n-content-c3','n-trip-c3'],e:['e-bus-match','e-svc-c3match','e-biz-c3match','e-coupon-c3match','e-goods-c3match','e-content-c3match','e-trip-c3match'],expand:'all',
       main:M[2],panel:sub([['因子与完整候选包',pFactor],['关联汇总',pAssoc]],0)});
-    S.push({t:'模型一 · 过滤',lead:'逐项合格/排除与原因；输入输出 ID/数量与关联包一致。',note:'模型一 · 过滤（临时高亮）',
+    S.push({t:'模型一 · 分类过滤对账',lead:'先过滤逻辑，再与第3步同分类同ID逐组对账：通过/排除/未触发/备用/透传及原因与计数。',note:'模型一 · 过滤（临时高亮）',
       n:['n-filter'],e:['e-match-filter','e-svc-c3match','e-biz-c3match','e-coupon-c3match','e-goods-c3match','e-content-c3match','e-trip-c3match'],
-      main:M[3],panel:pFilter});
-    S.push({t:'模型二 · 排序（A 服务 → B 信息组合）',lead:'A 定服务与顺序、B 围绕选定服务组合信息；两段分开讲，不新增模型。',note:'模型二 A/B 双节点高亮（步内可切换）',
+      main:M[3],panel:pFilter+reconHtml});
+    S.push({t:'模型二 · 排序逻辑与服务信息视图',lead:'先 A/B 同一模型两阶段逻辑，再按服务排名纵向展示每个服务及其相关信息；选定服务槽位完整。',note:'模型二 A/B 双节点高亮（步内可切换）',
       n:['n-rank-a','n-rank-b'],e:['e-filter-ranka','e-ranka-rankb'],
       main:M[4],panel:sub([['A · 服务排序',pA],['B · 信息组合排序',pB]],0)});
-    S.push({t:'模型三 · 文案组装 → 输出',lead:'槽位对应信息、表达顺序、事实校验与最终文案/关怀；片段可点击溯源。',note:'模型三 · 文案与关怀输出（临时高亮）',
+    S.push({t:'模型三 · 最终结果与逐段拆解',lead:'首屏完整推荐卡片/关怀，随后按原文顺序逐段拆解来源与依据；片段可点击溯源。',note:'模型三 · 文案与关怀输出（临时高亮）',
       n:c.commercial?['n-copy','n-output','n-care']:['n-care','n-output'],e:c.commercial?['e-rankb-copy','e-copy-output','e-care-output','e-bus-care']:['e-care-output','e-bus-care'],
       main:M[5],panel:pCopy+'<p style="margin-top:8px"><button class="dbtn" data-extra="fb">查看反馈 · 离线大模型 · 人工确认回流（独立入口）</button></p>'});
     return S;
